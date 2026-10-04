@@ -1,0 +1,81 @@
+# ==========================================
+# SYSTEM: INTEGRATED ACTOR BEING SUIT OS
+# ==========================================
+
+import json
+import time
+
+class IntegratedBeingSuit:
+    def __init__(self, owner_name="Kristi Lea"):
+        self.owner_name = owner_name
+        
+        # 1. Resonant Variables (Tuning Parameters)
+        self.resonant_variables = {
+            "autonomy": 0.9,       # High priority
+            "deep_focus": 0.8, 
+            "connection": 0.7,
+            "novelty": 0.5
+        }
+        
+        # 2. Suit Operational State
+        self.variable_resonance = 0.80
+        self.variable_distance = 35.0
+        self.variable_friction = 0.2
+        self.current_state = "BASELINE_DRIFT"
+        
+        # 3. Noise Filter Parameters (Cutting out the 5% actor chatter)
+        self.max_actor_noise = 5
+
+    def scan_environment(self, incoming_opportunities):
+        """Scans external pathways and scores them based on active resonance weights."""
+        best_match = None
+        max_score = 0.0
+        
+        for opportunity in incoming_opportunities:
+            # Calculate score using attributes multiplied by resonance weights
+            score = sum(
+                opportunity.get("attributes", {}).get(var, 0.0) * weight 
+                for var, weight in self.resonant_variables.items()
+            )
+            
+            if score > max_score:
+                max_score = score
+                best_match = opportunity
+                
+        return best_match, max_score
+
+    def evaluate_behavioral_states(self):
+        """Rationalizes the physical and mental variables to adjust suit feedback."""
+        if self.variable_resonance > 0.75 and self.variable_distance < 35.0:
+            self.current_state = "DEEP_SYNCHRONIZATION"
+            return {"output": "WARM_PULSE", "led_spectrum": "deep_amber"}
+        elif self.variable_friction > 0.65:
+            self.current_state = "HIGH_FRICTION_GUARD"
+            return {"output": "ERRATIC_STATIC", "led_spectrum": "cool_cyan_white"}
+        else:
+            self.current_state = "BASELINE_DRIFT"
+            return {"output": "AMBIENT_FLOW", "led_spectrum": "subtle_blue / muted_gold"}
+
+    def run_daily_checkin(self):
+        print(f"=== Initializing Suit for {self.owner_name} ===")
+        print(f"Current State: {self.current_state}")
+        print(f"Resonant Weights Loaded: {list(self.resonant_variables.keys())}")
+        
+        # Context from diary file for Kristi Lea
+        diary_context = "Today I ran my brand new django-inspired diary CLI terminal app[span_0](start_span)[span_0](end_span)."
+        print(f"\n[Diary Integration]: {diary_context}")
+
+
+if __name__ == "__main__":
+    suit = IntegratedBeingSuit(owner_name="Kristi Lea")
+    suit.run_daily_checkin()
+    
+    # Test path scanning logic
+    sample_pathways = [
+        {"name": "Over-analyzing mental chatter", "attributes": {"autonomy": 0.1, "deep_focus": 0.0}},
+        {"name": "Quiet grounding and clear focus", "attributes": {"autonomy": 0.9, "deep_focus": 0.9}}
+    ]
+    
+    best, score = suit.scan_environment(sample_pathways)
+    print(f"\nScan complete. Best aligned pathway: '{best['name']}' with a match score of {score:.2f}")
+
