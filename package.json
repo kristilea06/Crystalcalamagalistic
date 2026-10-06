@@ -1,0 +1,15 @@
+{
+  "name": "crystalcalamagalistic",
+  "version": "1.0.0",
+  "description": "Being Suit Simulation Engine with Vercel Speed Insights",
+  "type": "module",
+  "scripts": {
+    "dev": "nitro dev",
+    "build": "nitro build",
+    "preview": "node .output/server/index.mjs"
+  },
+  "dependencies": {
+    "@vercel/speed-insights": "^2.0.0",
+    "nitropack": "^2.9.7"
+  }
+}
