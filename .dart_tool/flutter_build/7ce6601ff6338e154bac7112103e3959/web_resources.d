@@ -1,0 +1,1 @@
+ build/web/manifest.json:  /workspace/web/manifest.json /workspace/web/index.html
