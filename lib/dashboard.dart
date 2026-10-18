@@ -8,6 +8,9 @@ import 'widgets/household_pie_chart.dart';
 import 'widgets/activity_line_chart.dart';
 import 'widgets/operational_bar_chart.dart';
 
+enum _HouseholdSort { name, count }
+enum _ResonantSort { name, valueDesc }
+
 class DashboardHome extends StatefulWidget {
   final String ownerName;
 
@@ -73,6 +76,14 @@ class _DashboardHomeState extends State<DashboardHome> {
   Timer? _simulationTimer;
   final Random _rng = Random();
 
+  // Sort & filter state
+  String _householdSearch = '';
+  String? _householdGroupFilter; // null / 'All' = every group
+  _HouseholdSort _householdSort = _HouseholdSort.name;
+  String _logFilter = '';
+  bool _logSortNewest = true;
+  _ResonantSort _resonantSort = _ResonantSort.name;
+
   @override
   void initState() {
     super.initState();
@@ -129,6 +140,45 @@ class _DashboardHomeState extends State<DashboardHome> {
   void dispose() {
     _simulationTimer?.cancel();
     super.dispose();
+  }
+
+  // -- Filtered / sorted views --
+
+  List<HouseholdGroup> get _filteredGroups {
+    final groups = _householdGroups.where((g) {
+      if (_householdGroupFilter == null || _householdGroupFilter == 'All') {
+        return true;
+      }
+      return g.name == _householdGroupFilter;
+    }).toList();
+    groups.sort((a, b) => _householdSort == _HouseholdSort.count
+        ? b.count.compareTo(a.count)
+        : a.name.compareTo(b.name));
+    return groups;
+  }
+
+  List<MapEntry<HouseholdGroup, String>> get _filteredMembers {
+    final q = _householdSearch.toLowerCase();
+    return _filteredGroups
+        .expand((g) => g.members.map((m) => MapEntry(g, m)))
+        .where((e) => q.isEmpty || e.value.toLowerCase().contains(q))
+        .toList();
+  }
+
+  Map<String, double> get _sortedResonant {
+    final entries = _resonantVariables.entries.toList();
+    entries.sort((a, b) => _resonantSort == _ResonantSort.valueDesc
+        ? b.value.compareTo(a.value)
+        : a.key.compareTo(b.key));
+    return Map.fromEntries(entries);
+  }
+
+  List<String> get _filteredLogs {
+    final q = _logFilter.toLowerCase();
+    final logs = _activityLogs
+        .where((l) => q.isEmpty || l.toLowerCase().contains(q))
+        .toList();
+    return _logSortNewest ? logs : logs.reversed.toList();
   }
 
   @override
@@ -265,11 +315,60 @@ class _DashboardHomeState extends State<DashboardHome> {
               style: TextStyle(color: Colors.grey, fontSize: 13),
             ),
             const SizedBox(height: 15),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Filter members...',
+                      prefixIcon: Icon(Icons.search, size: 18),
+                      border: OutlineInputBorder(),
+                      contentPadding:
+                          EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                    ),
+                    style: const TextStyle(fontSize: 13),
+                    onChanged: (v) => setState(() => _householdSearch = v),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<String>(
+                  value: _householdGroupFilter ?? 'All',
+                  dropdownColor: const Color(0xFF1E293B),
+                  isDense: true,
+                  items: ['All', ..._householdGroups.map((g) => g.name)]
+                      .map((n) => DropdownMenuItem<String>(
+                            value: n,
+                            child: Text(n,
+                                style: const TextStyle(fontSize: 12)),
+                          ))
+                      .toList(),
+                  onChanged: (v) =>
+                      setState(() => _householdGroupFilter = v),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  icon: Icon(
+                    _householdSort == _HouseholdSort.name
+                        ? Icons.sort_by_alpha
+                        : Icons.format_list_numbered,
+                    size: 18,
+                  ),
+                  tooltip: _householdSort == _HouseholdSort.name
+                      ? 'Sort: A–Z'
+                      : 'Sort: by count',
+                  onPressed: () => setState(() => _householdSort =
+                      _householdSort == _HouseholdSort.name
+                          ? _HouseholdSort.count
+                          : _HouseholdSort.name),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8.0,
               runSpacing: 8.0,
-              children: _householdGroups
-                  .expand((g) => g.members.map((m) => MapEntry(g, m)))
+              children: _filteredMembers
                   .map((e) => Chip(
                         label: Text(e.value),
                         backgroundColor: e.key.color.withOpacity(0.25),
@@ -278,6 +377,14 @@ class _DashboardHomeState extends State<DashboardHome> {
                       ))
                   .toList(),
             ),
+            if (_filteredMembers.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'No members match your filter.',
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                ),
+              ),
           ],
         ),
       ),
@@ -300,17 +407,46 @@ class _DashboardHomeState extends State<DashboardHome> {
                   'Aspect Actor Event Stream',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.cleaning_services, size: 18),
-                  tooltip: 'Clear Logs',
-                  onPressed: () => setState(() {
-                    _activityLogs.clear();
-                    _activityHistory.clear();
-                    _activityHistory.add(const FlSpot(0, 0));
-                    _tick = 0;
-                  }),
+                Row(
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        _logSortNewest
+                            ? Icons.arrow_downward
+                            : Icons.arrow_upward,
+                        size: 18,
+                      ),
+                      tooltip:
+                          _logSortNewest ? 'Newest first' : 'Oldest first',
+                      onPressed: () =>
+                          setState(() => _logSortNewest = !_logSortNewest),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.cleaning_services, size: 18),
+                      tooltip: 'Clear Logs',
+                      onPressed: () => setState(() {
+                        _activityLogs.clear();
+                        _activityHistory.clear();
+                        _activityHistory.add(const FlSpot(0, 0));
+                        _tick = 0;
+                      }),
+                    ),
+                  ],
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: 'Filter logs...',
+                prefixIcon: Icon(Icons.search, size: 18),
+                border: OutlineInputBorder(),
+                contentPadding:
+                    EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+              ),
+              style: const TextStyle(fontSize: 13),
+              onChanged: (v) => setState(() => _logFilter = v),
             ),
             const SizedBox(height: 10),
             Expanded(
@@ -321,22 +457,29 @@ class _DashboardHomeState extends State<DashboardHome> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFF334155)),
                 ),
-                child: ListView.builder(
-                  itemCount: _activityLogs.length,
-                  itemBuilder: (context, index) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4.0),
-                      child: Text(
-                        _activityLogs[index],
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 13,
-                          color: Colors.greenAccent,
+                child: _filteredLogs.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No logs match your filter.',
+                          style: TextStyle(color: Colors.grey, fontSize: 13),
                         ),
+                      )
+                    : ListView.builder(
+                        itemCount: _filteredLogs.length,
+                        itemBuilder: (context, index) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4.0),
+                            child: Text(
+                              _filteredLogs[index],
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 13,
+                                color: Colors.greenAccent,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
               ),
             ),
           ],
@@ -371,7 +514,21 @@ class _DashboardHomeState extends State<DashboardHome> {
         _buildChartCard(
           'Resonant Variables',
           'Tuning parameters (0–1)',
-          ResonantBarChart(data: _resonantVariables),
+          ResonantBarChart(data: _sortedResonant),
+          actions: IconButton(
+            icon: Icon(
+              _resonantSort == _ResonantSort.name
+                  ? Icons.sort_by_alpha
+                  : Icons.sort,
+              size: 18,
+            ),
+            tooltip:
+                _resonantSort == _ResonantSort.name ? 'Sort: A–Z' : 'Sort: by value',
+            onPressed: () => setState(() => _resonantSort =
+                _resonantSort == _ResonantSort.name
+                    ? _ResonantSort.valueDesc
+                    : _ResonantSort.name),
+          ),
         ),
         _buildChartCard(
           'Operational State',
@@ -381,7 +538,7 @@ class _DashboardHomeState extends State<DashboardHome> {
         _buildChartCard(
           'Household Distribution',
           'Members per context group',
-          HouseholdPieChart(groups: _householdGroups),
+          HouseholdPieChart(groups: _filteredGroups),
         ),
         _buildChartCard(
           'Event Activity',
@@ -392,7 +549,8 @@ class _DashboardHomeState extends State<DashboardHome> {
     );
   }
 
-  Widget _buildChartCard(String title, String subtitle, Widget chart) {
+  Widget _buildChartCard(String title, String subtitle, Widget chart,
+      {Widget? actions}) {
     return SizedBox(
       width: 360,
       height: 260,
@@ -404,10 +562,18 @@ class _DashboardHomeState extends State<DashboardHome> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  if (actions != null) actions,
+                ],
               ),
               const SizedBox(height: 4),
               Text(
