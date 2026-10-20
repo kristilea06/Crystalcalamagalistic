@@ -3,11 +3,17 @@ import 'package:fl_chart/fl_chart.dart';
 import '../models/metrics.dart';
 
 /// Bar chart of the suit's live operational telemetry (resonance, friction,
-/// and distance normalized to 0..1).
+/// and distance normalized to 0..1). Only data points whose label matches
+/// [query] are shown.
 class OperationalBarChart extends StatelessWidget {
   final OperationalMetrics metrics;
+  final String query;
 
-  const OperationalBarChart({super.key, required this.metrics});
+  const OperationalBarChart({
+    super.key,
+    required this.metrics,
+    this.query = '',
+  });
 
   static const _labels = ['Resonance', 'Friction', 'Distance'];
   static const _colors = [
@@ -18,21 +24,43 @@ class OperationalBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final values = [
+    final allValues = [
       metrics.resonance,
       metrics.friction,
       metrics.distanceNormalized,
     ];
+
+    final q = query.trim().toLowerCase();
+    final labels = <String>[];
+    final values = <double>[];
+    final colors = <Color>[];
+    for (var i = 0; i < _labels.length; i++) {
+      if (q.isEmpty || _labels[i].toLowerCase().contains(q)) {
+        labels.add(_labels[i]);
+        values.add(allValues[i]);
+        colors.add(_colors[i]);
+      }
+    }
+
+    if (labels.isEmpty) {
+      return const Center(
+        child: Text(
+          'No matching data points',
+          style: TextStyle(color: Colors.grey, fontSize: 13),
+        ),
+      );
+    }
+
     return BarChart(
       BarChartData(
         maxY: 1.0,
-        barGroups: List.generate(3, (i) {
+        barGroups: List.generate(labels.length, (i) {
           return BarChartGroupData(
             x: i,
             barRods: [
               BarChartRodData(
                 toY: values[i],
-                color: _colors[i],
+                color: colors[i],
                 width: 26,
                 borderRadius: BorderRadius.circular(4),
               ),
@@ -46,11 +74,11 @@ class OperationalBarChart extends StatelessWidget {
               reservedSize: 34,
               getTitlesWidget: (value, _) {
                 final i = value.toInt();
-                if (i < 0 || i >= 3) return const SizedBox.shrink();
+                if (i < 0 || i >= labels.length) return const SizedBox.shrink();
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    _labels[i],
+                    labels[i],
                     style: const TextStyle(fontSize: 10, color: Colors.grey),
                   ),
                 );

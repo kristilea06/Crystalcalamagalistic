@@ -7,6 +7,7 @@ import 'widgets/resonant_bar_chart.dart';
 import 'widgets/household_pie_chart.dart';
 import 'widgets/activity_line_chart.dart';
 import 'widgets/operational_bar_chart.dart';
+import 'widgets/mesh_network_panel.dart';
 
 enum _HouseholdSort { name, count }
 enum _ResonantSort { name, valueDesc }
@@ -83,6 +84,7 @@ class _DashboardHomeState extends State<DashboardHome> {
   String _logFilter = '';
   bool _logSortNewest = true;
   _ResonantSort _resonantSort = _ResonantSort.name;
+  String _globalQuery = '';
 
   @override
   void initState() {
@@ -181,6 +183,19 @@ class _DashboardHomeState extends State<DashboardHome> {
     return _logSortNewest ? logs : logs.reversed.toList();
   }
 
+  // -- Global chart search --
+
+  bool _matches(String text) {
+    final q = _globalQuery.trim().toLowerCase();
+    return q.isEmpty || text.toLowerCase().contains(q);
+  }
+
+  Map<String, double> get _searchResonant => Map.fromEntries(
+      _sortedResonant.entries.where((e) => _matches(e.key)).toList());
+
+  List<HouseholdGroup> get _searchGroups =>
+      _filteredGroups.where((g) => _matches(g.name)).toList();
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -236,6 +251,12 @@ class _DashboardHomeState extends State<DashboardHome> {
                       _buildControlCard(),
                       const SizedBox(height: 20),
                       _buildHouseholdCard(),
+                      const SizedBox(height: 20),
+                      MeshNetworkPanel(
+                        availableMembers:
+                            (_householdGroups.expand((g) => g.members).toList()
+                              ..sort()),
+                      ),
                     ],
                   ),
                 ),
@@ -497,6 +518,22 @@ class _DashboardHomeState extends State<DashboardHome> {
           'Metrics Visualization',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
+        const SizedBox(width: 16),
+        SizedBox(
+          width: 260,
+          child: TextField(
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Search data points...',
+              prefixIcon: Icon(Icons.search, size: 18),
+              border: OutlineInputBorder(),
+              contentPadding:
+                  EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+            ),
+            style: const TextStyle(fontSize: 13),
+            onChanged: (v) => setState(() => _globalQuery = v),
+          ),
+        ),
         const Spacer(),
         Text(
           'Owner: ${widget.ownerName}',
@@ -514,7 +551,10 @@ class _DashboardHomeState extends State<DashboardHome> {
         _buildChartCard(
           'Resonant Variables',
           'Tuning parameters (0–1)',
-          ResonantBarChart(data: _sortedResonant),
+          _chartOrEmpty(
+            _searchResonant.isNotEmpty,
+            ResonantBarChart(data: _searchResonant),
+          ),
           actions: IconButton(
             icon: Icon(
               _resonantSort == _ResonantSort.name
@@ -533,12 +573,15 @@ class _DashboardHomeState extends State<DashboardHome> {
         _buildChartCard(
           'Operational State',
           'Suit telemetry — ${_operational.currentState}',
-          OperationalBarChart(metrics: _operational),
+          OperationalBarChart(metrics: _operational, query: _globalQuery),
         ),
         _buildChartCard(
           'Household Distribution',
           'Members per context group',
-          HouseholdPieChart(groups: _filteredGroups),
+          _chartOrEmpty(
+            _searchGroups.isNotEmpty,
+            HouseholdPieChart(groups: _searchGroups),
+          ),
         ),
         _buildChartCard(
           'Event Activity',
@@ -546,6 +589,16 @@ class _DashboardHomeState extends State<DashboardHome> {
           ActivityLineChart(spots: _activityHistory),
         ),
       ],
+    );
+  }
+
+  Widget _chartOrEmpty(bool hasData, Widget chart) {
+    if (hasData) return chart;
+    return const Center(
+      child: Text(
+        'No matching data points',
+        style: TextStyle(color: Colors.grey, fontSize: 13),
+      ),
     );
   }
 

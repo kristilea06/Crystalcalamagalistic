@@ -797,9 +797,11 @@ file:///workspace/.dart_tool/package_config.json
 file:///workspace/lib/dashboard.dart
 file:///workspace/lib/login_page.dart
 file:///workspace/lib/main.dart
+file:///workspace/lib/models/mesh_network.dart
 file:///workspace/lib/models/metrics.dart
 file:///workspace/lib/widgets/activity_line_chart.dart
 file:///workspace/lib/widgets/household_pie_chart.dart
+file:///workspace/lib/widgets/mesh_network_panel.dart
 file:///workspace/lib/widgets/operational_bar_chart.dart
 file:///workspace/lib/widgets/resonant_bar_chart.dart
 org-dartlang-sdk:///dart-sdk/lib/_http/crypto.dart
