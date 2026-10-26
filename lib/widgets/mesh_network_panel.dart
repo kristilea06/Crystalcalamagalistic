@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/mesh_network.dart';
 
-/// Lets the user create a named mesh network, then add household members to it.
+/// Lets the user create mesh networks and assign household members to a
+/// chosen network.
 class MeshNetworkPanel extends StatefulWidget {
   final List<String> availableMembers;
 
@@ -12,38 +13,45 @@ class MeshNetworkPanel extends StatefulWidget {
 }
 
 class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
-  final List<MeshNetwork> _networks = [];
+  final MeshNetworkRegistry _registry = MeshNetworkRegistry();
   final TextEditingController _nameController = TextEditingController();
   String? _selected;
+  String? _memberToAssign;
 
-  MeshNetwork? get _selectedNetwork {
-    if (_selected == null) return null;
-    for (final n in _networks) {
-      if (n.name == _selected) return n;
-    }
-    return null;
+  MeshNetwork? get _selectedNetwork => _registry.byName(_selected);
+
+  /// Members of the household not yet assigned to the chosen network.
+  List<String> get _assignableMembers {
+    final network = _selectedNetwork;
+    if (network == null) return widget.availableMembers;
+    return widget.availableMembers
+        .where((m) => !network.members.contains(m))
+        .toList();
   }
 
   void _createNetwork() {
-    final name = _nameController.text.trim();
-    if (name.isEmpty || _networks.any((n) => n.name == name)) return;
+    if (!_registry.createNetwork(_nameController.text)) return;
     setState(() {
-      _networks.add(MeshNetwork(name: name));
-      _selected = name;
+      _selected = _nameController.text.trim();
+      _memberToAssign = null;
       _nameController.clear();
     });
   }
 
-  void _toggleMember(String member) {
-    final net = _selectedNetwork;
-    if (net == null) return;
+  void _assignMember() {
+    final member = _memberToAssign;
+    final network = _selectedNetwork;
+    if (member == null || network == null) return;
     setState(() {
-      if (net.members.contains(member)) {
-        net.members.remove(member);
-      } else {
-        net.members.add(member);
-      }
+      _registry.assign(network.name, member);
+      _memberToAssign = null;
     });
+  }
+
+  void _unassignMember(String member) {
+    final network = _selectedNetwork;
+    if (network == null) return;
+    setState(() => _registry.unassign(network.name, member));
   }
 
   @override
@@ -54,7 +62,8 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final net = _selectedNetwork;
+    final network = _selectedNetwork;
+    final assignable = _assignableMembers;
     return Card(
       color: const Color(0xFF1E293B),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -69,7 +78,7 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Create a network, then add household members to it.',
+              'Create a network, then assign household members to it.',
               style: TextStyle(color: Colors.grey, fontSize: 13),
             ),
             const SizedBox(height: 15),
@@ -102,7 +111,7 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
               ],
             ),
             const SizedBox(height: 15),
-            if (_networks.isEmpty)
+            if (_registry.isEmpty)
               const Text(
                 'No mesh networks yet — create one above.',
                 style: TextStyle(color: Colors.grey, fontSize: 13),
@@ -117,43 +126,89 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
                     value: _selected,
                     dropdownColor: const Color(0xFF1E293B),
                     isDense: true,
-                    items: _networks
+                    items: _registry.networks
                         .map((n) => DropdownMenuItem<String>(
                               value: n.name,
                               child: Text('${n.name} (${n.count})',
                                   style: const TextStyle(fontSize: 12)),
                             ))
                         .toList(),
-                    onChanged: (v) => setState(() => _selected = v),
+                    onChanged: (v) => setState(() {
+                      _selected = v;
+                      _memberToAssign = null;
+                    }),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Tap a member to add or remove them from this network:',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
+              if (assignable.isEmpty)
+                const Text(
+                  'Every household member is assigned to this network.',
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButton<String>(
+                        value: _memberToAssign,
+                        isExpanded: true,
+                        dropdownColor: const Color(0xFF1E293B),
+                        hint: const Text(
+                          'Select a household member...',
+                          style: TextStyle(fontSize: 13, color: Colors.grey),
+                        ),
+                        items: assignable
+                            .map((m) => DropdownMenuItem<String>(
+                                  value: m,
+                                  child: Text(m,
+                                      style: const TextStyle(fontSize: 13)),
+                                ))
+                            .toList(),
+                        onChanged: (v) =>
+                            setState(() => _memberToAssign = v),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed:
+                          _memberToAssign == null ? null : _assignMember,
+                      icon: const Icon(Icons.link, size: 18),
+                      label: const Text('Assign'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blueAccent,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 14),
+              Text(
+                'Assigned members (${network?.count ?? 0}):',
+                style: const TextStyle(color: Colors.grey, fontSize: 13),
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8.0,
-                runSpacing: 8.0,
-                children: widget.availableMembers.map((m) {
-                  final selected = net?.members.contains(m) ?? false;
-                  return FilterChip(
-                    label: Text(m),
-                    selected: selected,
-                    onSelected: (_) => _toggleMember(m),
-                    selectedColor: Colors.blueAccent.withOpacity(0.35),
-                    checkmarkColor: Colors.white,
-                    labelStyle: const TextStyle(color: Colors.white),
-                    side: BorderSide(
-                      color: selected
-                          ? Colors.blueAccent
-                          : const Color(0x66FFFFFF),
-                    ),
-                  );
-                }).toList(),
-              ),
+              if (network == null || network.members.isEmpty)
+                const Text(
+                  'No members assigned yet.',
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                )
+              else
+                Wrap(
+                  spacing: 8.0,
+                  runSpacing: 8.0,
+                  children: network.members
+                      .map((m) => Chip(
+                            label: Text(m),
+                            onDeleted: () => _unassignMember(m),
+                            deleteIcon: const Icon(Icons.close, size: 16),
+                            backgroundColor:
+                                Colors.blueAccent.withOpacity(0.25),
+                            side: const BorderSide(color: Colors.blueAccent),
+                            labelStyle: const TextStyle(color: Colors.white),
+                          ))
+                      .toList(),
+                ),
             ],
           ],
         ),
