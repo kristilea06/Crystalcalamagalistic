@@ -32,6 +32,13 @@ onto its own public port would make it cross-site and drop the session.
 without a valid signed cookie. The UI hides the forms for visitors, but the API check is
 the actual boundary — keep it there.
 
+The session signature is keyed by `SESSION_SECRET` **and** `OWNER_PASSWORD`
+(`signingKey()` in `server/auth.js`), so changing either one signs every owner out and a
+cookie is only valid for the current password. Login itself is constant-time against the
+password and throttled (10 tries / 10 min per IP); with no `OWNER_PASSWORD` set it answers
+503 rather than silently locking the owner out. Hike payloads are re-built from validated
+fields only, so clients cannot inject `id`, `createdAt` or other stored properties.
+
 ## Verifying
 
 - Health: `curl -s localhost:3000/api/health`, page: `curl -s localhost:3000/ | head`

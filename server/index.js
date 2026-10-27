@@ -6,6 +6,7 @@ import {
   createSessionToken,
   isOwnerRequest,
   ownerCookie,
+  ownerPasswordConfigured,
   ownerPasswordMatches,
 } from './auth.js';
 import { addHike, getHike, listHikes, removeHike, replaceHike } from './store.js';
@@ -104,6 +105,12 @@ app.get('/api/auth/session', (req, res) => {
 });
 
 app.post('/api/auth/login', (req, res) => {
+  // Fail loudly instead of silently locking the owner out of their own journal.
+  if (!ownerPasswordConfigured()) {
+    res.status(503).json({ error: 'No owner password is configured for this journal yet.' });
+    return;
+  }
+
   const ip = req.ip || 'unknown';
   if (tooManyAttempts(ip)) {
     res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });

@@ -7,8 +7,23 @@ function sessionSecret() {
   return process.env.SESSION_SECRET || 'dev-only-session-secret';
 }
 
+/**
+ * Session signatures are keyed by SESSION_SECRET *and* OWNER_PASSWORD, so a valid
+ * owner cookie can only exist for the current owner password: rotating
+ * OWNER_PASSWORD immediately invalidates every session already handed out.
+ */
+function signingKey() {
+  return createHmac('sha256', sessionSecret())
+    .update(`owner-session:${process.env.OWNER_PASSWORD || ''}`)
+    .digest();
+}
+
 function sign(payload) {
-  return createHmac('sha256', sessionSecret()).update(payload).digest('base64url');
+  return createHmac('sha256', signingKey()).update(payload).digest('base64url');
+}
+
+export function ownerPasswordConfigured() {
+  return Boolean(process.env.OWNER_PASSWORD);
 }
 
 export function createSessionToken() {
@@ -40,9 +55,10 @@ export function isOwnerRequest(req) {
 export function ownerPasswordMatches(candidate) {
   const expected = process.env.OWNER_PASSWORD || '';
   if (!expected) return false;
-  const provided = Buffer.from(String(candidate ?? ''));
-  const target = Buffer.from(expected);
-  return provided.length === target.length && timingSafeEqual(provided, target);
+  // Compare fixed-length digests in constant time, so the response time never
+  // reveals the password's length or its prefix.
+  const digest = (value) => createHmac('sha256', sessionSecret()).update(String(value)).digest();
+  return timingSafeEqual(digest(candidate ?? ''), digest(expected));
 }
 
 export function ownerCookie(req, value, maxAgeSeconds) {
