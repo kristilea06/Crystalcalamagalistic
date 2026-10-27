@@ -4,7 +4,7 @@ services:
     working_dir: /app
     # Development run: install from the lockfile into the node_modules volume, then
     # start the API and the Vite dev server (live reload, source bind-mounted).
-    command: ['sh', '-ec', './scripts/install-if-needed.sh && exec node scripts/dev.mjs']
+    command: ['sh', '-ec', 'sh ./scripts/install-if-needed.sh && exec node scripts/dev.mjs']
     environment:
       - NODE_ENV=development
       - API_PORT=8000
