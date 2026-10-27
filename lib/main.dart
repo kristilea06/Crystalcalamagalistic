@@ -35,19 +35,19 @@ class DashboardHome extends StatefulWidget {
 class _DashboardHomeState extends State<DashboardHome> {
   // Household members model mapped from your engine
   final List<String> _householdMembers = [
-    ColoradoPeeps{"Kevin",
+    "Kevin",
     "MyMen",
-    "Joshua"},
-    Buchanan(Buck's){"Ronald"},
-    visitationRites{"Lucas"},
-    incarcerated{("Jaxon")},
-    TheTalleys{"Vincent",
+    "Joshua",
+    "Ronald",
+    "Lucas",
+    "Jaxon",
+    "Vincent",
     "Diana(JaxonsMother)",
-    "James(Gramps)"},
-    N{"Weston",
-    "Muaven"},
-    AlienVisitors{"Kathy(MyMother)",
-    "Justin(myDaddy)"}
+    "James(Gramps)",
+    "Weston",
+    "Muaven",
+    "Kathy(MyMother)",
+    "Justin(myDaddy)"
   ];
 
   final List<String> _activityLogs = [];
@@ -132,28 +132,48 @@ class _DashboardHomeState extends State<DashboardHome> {
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Left Column: Controls & Household Roster
-            Expanded(
-              flex: 1,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildControlCard(),
-                  const SizedBox(height: 20),
-                  _buildHouseholdCard(),
-                ],
-              ),
-            ),
-            const SizedBox(width: 24),
-            // Right Column: Live Aspect Actor Stream Log
-            Expanded(
-              flex: 2,
-              child: _buildLogTerminalCard(),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Narrow viewports stack the panels instead of splitting them
+            // into two columns, which would overflow horizontally.
+            if (constraints.maxWidth < 900) {
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildControlCard(),
+                    const SizedBox(height: 20),
+                    _buildHouseholdCard(),
+                    const SizedBox(height: 20),
+                    SizedBox(height: 360, child: _buildLogTerminalCard()),
+                  ],
+                ),
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Left Column: Controls & Household Roster
+                Expanded(
+                  flex: 1,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildControlCard(),
+                      const SizedBox(height: 20),
+                      _buildHouseholdCard(),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 24),
+                // Right Column: Live Aspect Actor Stream Log
+                Expanded(
+                  flex: 2,
+                  child: _buildLogTerminalCard(),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
