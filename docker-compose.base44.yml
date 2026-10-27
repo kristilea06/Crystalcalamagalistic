@@ -1,0 +1,42 @@
+services:
+  app:
+    image: node:22
+    working_dir: /app
+    # Development run: install from the lockfile into the node_modules volume, then
+    # start the API and the Vite dev server (live reload, source bind-mounted).
+    command: ['sh', '-ec', './scripts/install-if-needed.sh && exec node scripts/dev.mjs']
+    environment:
+      - NODE_ENV=development
+      - API_PORT=8000
+      - DATA_DIR=/app/data
+      - BASE44_PREVIEW_MODE
+      - BASE44_SANDBOX_HOST_DOMAIN
+      - BASE44_PUBLIC_HOST_SUFFIX
+      - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+    env_file:
+      - ./.env.base44-defaults
+      # Platform-delivered secrets; last wins, and optional so the stack still
+      # boots on a checkout with no secrets stored yet.
+      - path: /run/base44/app.env
+        required: false
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./:/app
+      - app-node-modules:/app/node_modules
+      - app-data:/app/data
+    healthcheck:
+      test: ['CMD', 'node', 'scripts/healthcheck.mjs']
+      interval: 15s
+      timeout: 8s
+      retries: 6
+      start_period: 120s
+    restart: on-failure
+    labels:
+      base44.project: trail-journal
+      base44.kind: web
+      base44.port: '3000'
+
+volumes:
+  app-node-modules:
+  app-data:

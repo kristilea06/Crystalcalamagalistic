@@ -1,0 +1,19 @@
+{
+  "previewPort": 3000,
+  "healthPath": "/",
+  "startCommand": "docker compose -f docker-compose.base44.yml up -d",
+  "secrets": [
+    {
+      "name": "OWNER_PASSWORD",
+      "description": "The password only the journal owner uses to sign in and add hikes. The repo ships a development default (trailowner) — replace it with your own so nobody else can submit.",
+      "requiredAtBoot": true,
+      "generatedForDevelopment": false
+    },
+    {
+      "name": "SESSION_SECRET",
+      "description": "Random signing key for the owner session cookie. A development fallback is committed; override it with a long random value for real use.",
+      "requiredAtBoot": true,
+      "generatedForDevelopment": true
+    }
+  ]
+}
