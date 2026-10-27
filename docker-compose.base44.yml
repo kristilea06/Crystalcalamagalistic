@@ -1,0 +1,30 @@
+services:
+  web:
+    image: ghcr.io/cirruslabs/flutter:3.24.5
+    working_dir: /app
+    # Dev mode: run from the bind-mounted source so edits take effect on reload.
+    command:
+      - sh
+      - -ec
+      - flutter pub get && exec flutter run -d web-server --web-hostname 0.0.0.0 --web-port 3000
+    environment:
+      - BASE44_PREVIEW_MODE
+    volumes:
+      - ./:/app
+      - pub-cache:/root/.pub-cache
+    ports:
+      - "3000:3000"
+    restart: on-failure
+    labels:
+      base44.project: being-suit-dashboard
+      base44.kind: web
+      base44.port: "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 240s
+
+volumes:
+  pub-cache:
