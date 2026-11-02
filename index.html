@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Being Suit — a calm, interactive personal dashboard demo.">
+  <title>Being Suit — Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #121a2d;
+      --panel-raised: #182238;
+      --border: #293650;
+      --text: #edf2ff;
+      --muted: #9aa8c2;
+      --accent: #8b9cff;
+      --green: #65e6b2;
+      --amber: #ffca7a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 12% 0%, #202c53 0, transparent 38%), var(--bg);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button { font: inherit; }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 28px 22px 48px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 30px; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(145deg, #a5b2ff, #6678e8); color: #0b1020; font-size: 22px; font-weight: 800; }
+    h1, h2, p { margin-top: 0; }
+    h1 { margin-bottom: 1px; font-size: 19px; letter-spacing: .01em; }
+    .subtitle, .muted { color: var(--muted); }
+    .subtitle { margin: 0; font-size: 13px; }
+    .status { display: inline-flex; align-items: center; gap: 9px; padding: 9px 13px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #71809b; box-shadow: 0 0 12px #71809b66; }
+    .status.active .dot { background: var(--green); box-shadow: 0 0 12px #65e6b288; }
+    .intro { margin-bottom: 24px; }
+    .intro h2 { margin-bottom: 5px; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.03em; }
+    .intro p { margin-bottom: 0; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: minmax(270px, .85fr) minmax(0, 1.5fr); gap: 18px; align-items: stretch; }
+    .stack { display: grid; gap: 18px; }
+    .card { min-width: 0; padding: 22px; border: 1px solid var(--border); border-radius: 18px; background: linear-gradient(160deg, #172139eF, #11182aF2); box-shadow: 0 14px 40px #00000018; }
+    .card h3 { margin: 0 0 5px; font-size: 16px; }
+    .card > p { margin-bottom: 18px; color: var(--muted); font-size: 13px; }
+    .control { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
+    .primary { border: 0; border-radius: 11px; padding: 11px 16px; color: #0b1020; background: #a6b1ff; font-weight: 750; cursor: pointer; transition: transform .15s, filter .15s; }
+    .primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .primary:focus-visible, .clear:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .control-note { color: var(--muted); font-size: 12px; }
+    .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .metric { padding: 15px; border: 1px solid var(--border); border-radius: 13px; background: #0e1526; }
+    .metric span { display: block; color: var(--muted); font-size: 12px; }
+    .metric strong { display: block; margin-top: 4px; font-size: 20px; }
+    .terminal-card { display: flex; flex-direction: column; min-height: 420px; }
+    .terminal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .clear { padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); background: transparent; cursor: pointer; font-size: 12px; }
+    .terminal { flex: 1; min-height: 260px; overflow: auto; padding: 14px; border: 1px solid #293650; border-radius: 12px; background: #080d18; font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .log { margin: 0 0 6px; color: var(--green); overflow-wrap: anywhere; }
+    .log.info { color: #b9c5e1; }
+    .disclaimer { margin: 17px 2px 0; color: var(--muted); font-size: 12px; }
+    footer { margin-top: 25px; padding-top: 15px; border-top: 1px solid #202b42; color: var(--muted); font-size: 12px; }
+    @media (max-width: 760px) {
+      .shell { padding: 20px 15px 34px; }
+      header { align-items: flex-start; }
+      .grid { grid-template-columns: 1fr; }
+      .terminal-card { min-height: 370px; }
+    }
+    @media (max-width: 430px) {
+      header { flex-direction: column; }
+      .status { align-self: flex-start; }
+      .control { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true">B</div>
+        <div>
+          <h1>Being Suit</h1>
+          <p class="subtitle">Personal dashboard · interactive demo</p>
+        </div>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span><span id="statusText">DEMO PAUSED</span>
+      </div>
+    </header>
+
+    <section class="intro" aria-labelledby="welcome-title">
+      <h2 id="welcome-title">Your space to check in.</h2>
+      <p>A small, calm dashboard for exploring focus, balance, and daily reflection.</p>
+    </section>
+
+    <section class="grid" aria-label="Dashboard">
+      <div class="stack">
+        <article class="card">
+          <h3>Daily check-in</h3>
+          <p>This starter demo runs only in your browser. It does not connect to sensors, accounts, or external services.</p>
+          <div class="control">
+            <button class="primary" id="toggleButton" type="button">Start demo</button>
+            <span class="control-note">You can pause it at any time.</span>
+          </div>
+        </article>
+        <article class="card">
+          <h3>Today at a glance</h3>
+          <p>Example indicators — not measured or saved.</p>
+          <div class="metrics">
+            <div class="metric"><span>Focus</span><strong>Steady</strong></div>
+            <div class="metric"><span>Balance</span><strong>In progress</strong></div>
+          </div>
+        </article>
+      </div>
+
+      <article class="card terminal-card">
+        <div class="terminal-head">
+          <div>
+            <h3>Reflection stream</h3>
+            <p>Local demo activity appears here while running.</p>
+          </div>
+          <button class="clear" id="clearButton" type="button">Clear</button>
+        </div>
+        <div class="terminal" id="log" role="log" aria-live="polite" aria-relevant="additions">
+          <p class="log info">Ready when you are. Start the demo to see sample activity.</p>
+        </div>
+      </article>
+    </section>
+    <p class="disclaimer">This is a visual prototype, not a medical, monitoring, or decision-making tool. Demo activity stays in this page and is not stored.</p>
+    <footer>Being Suit · A work in progress</footer>
+  </main>
+  <script>
+    (() => {
+      const button = document.getElementById('toggleButton');
+      const status = document.getElementById('status');
+      const statusText = document.getElementById('statusText');
+      const log = document.getElementById('log');
+      let timer = null;
+      const samples = [
+        'A moment to pause and notice how you feel.',
+        'Try choosing one small priority for today.',
+        'A short break can help make room for fresh focus.'
+      ];
+      let sampleIndex = 0;
+
+      function addLog(message, info = false) {
+        const line = document.createElement('p');
+        line.className = info ? 'log info' : 'log';
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        line.textContent = `[${now}] ${message}`;
+        log.prepend(line);
+      }
+
+      function setRunning(running) {
+        status.classList.toggle('active', running);
+        statusText.textContent = running ? 'DEMO RUNNING' : 'DEMO PAUSED';
+        button.textContent = running ? 'Pause demo' : 'Start demo';
+        if (running) {
+          addLog('Demo started. Sample reflections will appear here.', true);
+          timer = window.setInterval(() => {
+            addLog(samples[sampleIndex]);
+            sampleIndex = (sampleIndex + 1) % samples.length;
+          }, 5000);
+        } else {
+          window.clearInterval(timer);
+          timer = null;
+          addLog('Demo paused.', true);
+        }
+      }
+
+      button.addEventListener('click', () => setRunning(timer === null));
+      document.getElementById('clearButton').addEventListener('click', () => {
+        log.replaceChildren();
+        addLog('Activity cleared. Nothing was saved.', true);
+      });
+    })();
+  </script>
+</body>
+</html>
