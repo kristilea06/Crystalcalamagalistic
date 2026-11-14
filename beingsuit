@@ -56,10 +56,32 @@ class IntegratedBeingSuit:
             self.current_state = "BASELINE_DRIFT"
             return {"output": "AMBIENT_FLOW", "led_spectrum": "subtle_blue / muted_gold"}
 
+    def query_emotional_stability(self):
+        """Return a rough self-tracking indicator, not a clinical assessment."""
+        resonance = min(max(self.variable_resonance, 0.0), 1.0)
+        friction = min(max(self.variable_friction, 0.0), 1.0)
+        score = round(100 * (resonance + 1.0 - friction) / 2)
+
+        if score >= 70:
+            status = "STEADY"
+        elif score >= 40:
+            status = "MIXED"
+        else:
+            status = "STRAINED"
+
+        return {"score": score, "status": status}
+
     def run_daily_checkin(self):
         print(f"=== Initializing Suit for {self.owner_name} ===")
         print(f"Current State: {self.current_state}")
         print(f"Resonant Weights Loaded: {list(self.resonant_variables.keys())}")
+
+        stability = self.query_emotional_stability()
+        print(
+            f"Emotional stability (self-tracking estimate): "
+            f"{stability['status']} ({stability['score']}/100)"
+        )
+        print("Based on resonance and friction; not a clinical assessment.")
         
         # Context from diary file for Kristi Lea
         diary_context = "Today I ran my brand new django-inspired diary CLI terminal app[span_0](start_span)[span_0](end_span)."

@@ -35,10 +35,9 @@ class DashboardHome extends StatefulWidget {
 class _DashboardHomeState extends State<DashboardHome> {
   // Household members model mapped from your engine
   final List<String> _householdMembers = [
-    ColoradoPeeps{"Kevin",
+    ColoradoPeeps{"Kevan",
     "MyMen",
     "Joshua"},
-    Buchanan(Buck's){"Ronald"},
     visitationRites{"Lucas"},
     incarcerated{("Jaxon")},
     TheTalleys{"Vincent",
