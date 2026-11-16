@@ -12,6 +12,17 @@ docker compose -f docker-compose.base44.yml up -d --build
 The app is served on <http://localhost:3000>. It runs the Express API and the Vite dev
 server in one container so the browser talks to a single origin.
 
+## Tests
+
+```bash
+docker compose -f docker-compose.base44.yml exec -T app npm test
+```
+
+Integration tests boot the real API on an ephemeral port against a temporary data directory
+and cover the create/update/delete endpoints: anonymous callers, forged and tampered cookies,
+wrong passwords, the owner's successful writes, logout, password rotation and the
+fail-closed case with no owner password configured.
+
 ## Owner access
 
 Sign in at `/login` with the owner password.

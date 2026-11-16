@@ -28,7 +28,7 @@ onto its own public port would make it cross-site and drop the session.
 
 ## Owner-only writes
 
-`requireOwner` guards `POST/PUT/DELETE /api/hikes` in `server/index.js` and returns 401
+`requireOwner` guards `POST/PUT/DELETE /api/hikes` in `server/app.js` and returns 401
 without a valid signed cookie. The UI hides the forms for visitors, but the API check is
 the actual boundary — keep it there.
 
@@ -38,6 +38,20 @@ cookie is only valid for the current password. Login itself is constant-time aga
 password and throttled (10 tries / 10 min per IP); with no `OWNER_PASSWORD` set it answers
 503 rather than silently locking the owner out. Hike payloads are re-built from validated
 fields only, so clients cannot inject `id`, `createdAt` or other stored properties.
+
+## Tests
+
+`server/app.js` exports `createApp()` (no listener); `server/index.js` only listens. That
+split is what lets the integration suite boot the real app on an ephemeral port with a
+temp `DATA_DIR`. Run it in the container:
+
+```bash
+docker compose -f docker-compose.base44.yml exec -T app npm test
+```
+
+`node --test test/` (a bare directory) fails on Node 22 here — the script uses the glob
+`"test/**/*.test.js"`. The suite sets `SESSION_SECRET`/`OWNER_PASSWORD` itself and mutates
+`process.env.OWNER_PASSWORD` for the rotation and fail-closed cases, so tests run serially.
 
 ## Verifying
 
