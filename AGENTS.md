@@ -59,6 +59,16 @@ without a map; the featured card offers the owner an "upload a GPX track" link i
 `server/seed.js` fixtures already include description, itinerary and a sample route, so a
 fresh volume shows the full home page.
 
+## Look and feel
+
+The interface is an editorial monograph: Cormorant Garamond for body copy, Playfair Display for
+headings and numbers, IBM Plex Mono for every label. The palette (`--paper`, `--ink`, `--brass`,
+`--moss`, `--paper-tint`, `--line`) lives in `:root` in `web/src/styles.css`; the fonts load from
+Google Fonts in `web/index.html`. `web/src/feature.css` holds the journal-specific sections
+(cover, featured intro, framed map, numbered entry rows, moss totals band, detail prose blocks).
+Rules are hairline, corners are square, and panels are flat — add new UI inside that system
+rather than reintroducing rounded cards or drop shadows.
+
 ## Tests
 
 `server/app.js` exports `createApp()` (no listener); `server/index.js` only listens. That

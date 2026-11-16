@@ -4,8 +4,7 @@ import { Link, navigate } from '../router.jsx';
 import ItineraryList from '../components/ItineraryList.jsx';
 import RouteMap from '../components/RouteMap.jsx';
 import ShareButton from '../components/ShareButton.jsx';
-import TrailGlyph from '../components/TrailGlyph.jsx';
-import { difficultySlug, formatDate, formatDistance, formatDuration, formatElevation } from '../format.js';
+import { formatDate, formatDistance, formatDuration, formatElevation } from '../format.js';
 
 export default function HikeDetailPage({ hikeId, owner }) {
   const [state, setState] = useState({ status: 'loading', hike: null, error: '' });
@@ -41,7 +40,7 @@ export default function HikeDetailPage({ hikeId, owner }) {
   if (state.status === 'loading') {
     return (
       <div className="page">
-        <p className="muted">Loading hike…</p>
+        <p className="mono-label">Loading hike…</p>
       </div>
     );
   }
@@ -63,6 +62,7 @@ export default function HikeDetailPage({ hikeId, owner }) {
   const hike = state.hike;
   const paragraphs = (hike.notes || '').split(/\n{2,}/).filter(Boolean);
   const descriptionParagraphs = (hike.description || '').split(/\n{2,}/).filter(Boolean);
+  const hasRoute = Array.isArray(hike.route?.points) && hike.route.points.length > 1;
   const shareUrl = `${window.location.origin}/hike/${hike.id}`;
 
   return (
@@ -72,14 +72,12 @@ export default function HikeDetailPage({ hikeId, owner }) {
       </Link>
 
       <article className="detail">
-        <header className="detail__header">
-          <div className="detail__meta-top">
-            <span className="hike-card__date">{formatDate(hike.date)}</span>
-            <span className={`chip chip--${difficultySlug(hike.difficulty)}`}>{hike.difficulty}</span>
-          </div>
+        <header className="entry-head">
+          <p className="entry-head__meta">
+            {formatDate(hike.date)} — {hike.difficulty || 'Hike'}
+          </p>
           <h1>{hike.title}</h1>
-          {hike.location ? <p className="detail__location">{hike.location}</p> : null}
-          <TrailGlyph seed={hike.id} className="detail__glyph" />
+          {hike.location ? <p className="entry-head__place">{hike.location}</p> : null}
         </header>
 
         <dl className="detail__stats">
@@ -101,42 +99,76 @@ export default function HikeDetailPage({ hikeId, owner }) {
           </div>
         </dl>
 
-        {Array.isArray(hike.route?.points) && hike.route.points.length > 1 ? (
+        {hasRoute ? (
           <div className="detail__map">
-            <RouteMap points={hike.route.points} label={`Route map for ${hike.title}`} />
-            <p className="route-meta">
-              GPS track · {hike.route.points.length} points
-              {hike.route.distanceKm ? ` · ${formatDistance(hike.route.distanceKm)}` : ''}
-            </p>
+            <figure className="frame">
+              <div className="frame__media">
+                <RouteMap points={hike.route.points} label={`Route map for ${hike.title}`} />
+                <div className="frame__braces" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              </div>
+              <figcaption className="frame__caption">
+                <span>GPS track · {hike.route.points.length} points</span>
+                <span>{hike.route.distanceKm ? formatDistance(hike.route.distanceKm) : '—'}</span>
+              </figcaption>
+            </figure>
           </div>
-        ) : null}
+        ) : (
+          <div className="detail__map">
+            <figure className="frame frame--empty">
+              <div className="frame__media">
+                <p>No GPS track on this entry yet.</p>
+                {owner ? (
+                  <Link to={`/hike/${hike.id}/edit`} className="btn btn--small">
+                    Upload a GPX track
+                  </Link>
+                ) : null}
+              </div>
+              <figcaption className="frame__caption">
+                <span>Track pending</span>
+                <span>{formatDate(hike.date)}</span>
+              </figcaption>
+            </figure>
+          </div>
+        )}
 
         {descriptionParagraphs.length > 0 ? (
-          <section className="detail__notes">
-            <h2>About this hike</h2>
-            {descriptionParagraphs.map((paragraph) => (
-              <p key={paragraph.slice(0, 24)}>{paragraph}</p>
-            ))}
+          <section className="prose-block">
+            <p className="prose-block__label">About this hike</p>
+            <div className="prose-block__body">
+              {descriptionParagraphs.map((paragraph) => (
+                <p key={paragraph.slice(0, 24)}>{paragraph}</p>
+              ))}
+            </div>
           </section>
         ) : null}
 
-        <ItineraryList stops={hike.itinerary} />
+        {Array.isArray(hike.itinerary) && hike.itinerary.length > 0 ? (
+          <div className="detail__itinerary">
+            <p className="prose-block__label">Itinerary</p>
+            <ItineraryList stops={hike.itinerary} heading="Stops in order" />
+          </div>
+        ) : null}
 
         {paragraphs.length > 0 ? (
-          <section className="detail__notes">
-            <h2>Field notes</h2>
-            {paragraphs.map((paragraph) => (
-              <p key={paragraph.slice(0, 24)}>{paragraph}</p>
-            ))}
+          <section className="prose-block">
+            <p className="prose-block__label">Field notes</p>
+            <div className="prose-block__body">
+              {paragraphs.map((paragraph) => (
+                <p key={paragraph.slice(0, 24)}>{paragraph}</p>
+              ))}
+            </div>
           </section>
         ) : null}
 
         <section className="detail__actions">
           <div className="share">
             <h2>Share this hike</h2>
-            <p>
-              Anyone with the link can read this entry. Only the owner can edit or delete it.
-            </p>
+            <p>Anyone with the link can read this entry. Only the owner can edit or delete it.</p>
             <ShareButton url={shareUrl} label="Copy read-only link" variant="btn--primary" />
           </div>
 

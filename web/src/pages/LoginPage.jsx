@@ -26,7 +26,7 @@ export default function LoginPage({ onSignedIn, alreadyOwner }) {
     <div className="page page--narrow">
       <div className="gate gate--form">
         <p className="eyebrow">Owner access</p>
-        <h1>Sign in to add hikes.</h1>
+        <h1 className="display">Sign in to add hikes.</h1>
         <p>
           Visitors do not need an account: the journal is read-only for everyone else. Signing in unlocks logging,
           editing and deleting entries.

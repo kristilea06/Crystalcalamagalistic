@@ -8,7 +8,7 @@ function OwnerGate() {
     <div className="page page--narrow">
       <div className="gate">
         <p className="eyebrow">Owner only</p>
-        <h1>Only the journal owner can add hikes.</h1>
+        <h1 className="display">Only the journal owner can add hikes.</h1>
         <p>
           Everyone else can read the journal read-only. If you are the owner, sign in to log a hike.
         </p>
@@ -51,7 +51,7 @@ export default function HikeEditorPage({ mode, hikeId, owner }) {
   if (owner === null) {
     return (
       <div className="page page--narrow">
-        <p className="muted">Checking access…</p>
+        <p className="mono-label">Checking access…</p>
       </div>
     );
   }
@@ -61,7 +61,7 @@ export default function HikeEditorPage({ mode, hikeId, owner }) {
   if (state.status === 'loading') {
     return (
       <div className="page page--narrow">
-        <p className="muted">Loading hike…</p>
+        <p className="mono-label">Loading hike…</p>
       </div>
     );
   }
@@ -91,7 +91,7 @@ export default function HikeEditorPage({ mode, hikeId, owner }) {
         ← {mode === 'edit' ? 'Back to hike' : 'All hikes'}
       </Link>
       <p className="eyebrow">{mode === 'edit' ? 'Edit entry' : 'New entry'}</p>
-      <h1 className="page__title">{mode === 'edit' ? 'Edit this hike' : 'Log a hike'}</h1>
+      <h1 className="display page__title">{mode === 'edit' ? 'Edit this hike' : 'Log a hike'}</h1>
       <p className="page__intro">
         {mode === 'edit'
           ? 'Update the details of this entry. Changes are visible to everyone with the link.'

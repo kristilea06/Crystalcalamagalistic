@@ -3,7 +3,7 @@ export default function ItineraryList({ stops, heading = 'Itinerary' }) {
 
   return (
     <section className="itinerary">
-      <h2>{heading}</h2>
+      <p className="mono-label mono-label--brass">{heading}</p>
       <ol className="itinerary__list">
         {stops.map((stop, index) => (
           <li className="itinerary__stop" key={`${stop.name}-${index}`}>

@@ -21,11 +21,13 @@ export default function RouteMap({ points, label = 'Route map' }) {
     L.tileLayer(TILE_URL, { maxZoom: 17, attribution: TILE_ATTRIBUTION }).addTo(map);
 
     const latlngs = points.map(([lat, lon]) => [lat, lon]);
-    L.polyline(latlngs, { color: '#1d4a37', weight: 4, opacity: 0.9, lineJoin: 'round' }).addTo(map);
+    L.polyline(latlngs, { color: '#2e3b2f', weight: 3, opacity: 0.95, lineJoin: 'round' }).addTo(map);
 
-    const dot = { radius: 6, color: '#1d4a37', weight: 2, fillColor: '#fffdf8', fillOpacity: 1 };
+    const dot = { radius: 5, color: '#c5a880', weight: 2, fillColor: '#f8f5f0', fillOpacity: 1 };
     L.circleMarker(latlngs[0], dot).addTo(map).bindTooltip('Start', { direction: 'top' });
-    L.circleMarker(latlngs[latlngs.length - 1], dot).addTo(map).bindTooltip('Finish', { direction: 'top' });
+    L.circleMarker(latlngs[latlngs.length - 1], { ...dot, color: '#2e3b2f' })
+      .addTo(map)
+      .bindTooltip('Finish', { direction: 'top' });
 
     map.fitBounds(L.latLngBounds(latlngs), { padding: [28, 28] });
 

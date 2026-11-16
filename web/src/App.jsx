@@ -12,7 +12,7 @@ function NotFound() {
     <div className="page page--narrow">
       <div className="gate">
         <p className="eyebrow">404</p>
-        <h1>That page is off the trail.</h1>
+        <h1 className="display">That page is off the trail.</h1>
         <p>The link may be mistyped, or the hike was removed from the journal.</p>
         <Link to="/" className="btn btn--primary">
           Back to the journal
@@ -57,11 +57,11 @@ export default function App() {
       <Header owner={owner} onOwnerChange={setOwner} />
       <main className="app-main">{page}</main>
       <footer className="site-footer">
-        <span>Trail Journal</span>
-        <span className="site-footer__sep" aria-hidden="true">
-          ·
-        </span>
-        <span>{owner ? 'Signed in as owner' : 'Read-only for visitors'}</span>
+        <span className="site-footer__brand">Trail Journal</span>
+        <div className="site-footer__meta">
+          <span>{owner ? 'Signed in as owner' : 'Read-only for visitors'}</span>
+          <span>Kept by one · read by anyone</span>
+        </div>
       </footer>
     </div>
   );

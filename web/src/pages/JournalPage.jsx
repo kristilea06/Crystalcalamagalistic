@@ -43,30 +43,56 @@ export default function JournalPage({ owner }) {
     };
   }, []);
 
+  const count = state.status === 'ready' ? state.hikes.length : null;
+
   return (
-    <div className="page">
-      <section className="hero">
-        <div className="hero__inner">
-          <p className="eyebrow">Shared trail journal</p>
-          <h1>Every hike, kept in one place.</h1>
-          <p className="lede">
-            Distance, climb, time on trail and how the day actually felt. Send the link to anyone — they can read
-            every entry, and only the owner can add new ones.
-          </p>
-          <div className="hero__actions">
-            {owner ? (
-              <>
+    <div className="journal">
+      <section className="cover">
+        <div className="cover__terrain" aria-hidden="true">
+          <TrailGlyph seed="cover-a" />
+          <TrailGlyph seed="cover-b" />
+          <TrailGlyph seed="cover-c" />
+        </div>
+
+        <div className="cover__top">
+          <div>
+            <p>Trail journal</p>
+            <p>Owner&rsquo;s log</p>
+          </div>
+          <div className="cover__top-right">
+            <p>Read-only for visitors</p>
+            <p>{count === null ? '—' : `${count} ${count === 1 ? 'entry' : 'entries'} filed`}</p>
+          </div>
+        </div>
+
+        <div className="cover__body">
+          <h1 className="display cover__title">
+            <span>Every hike,</span>
+            <em>kept in one place.</em>
+          </h1>
+          <div className="cover__tagline">
+            <div className="rule" />
+            <p>Distance · climb · time on trail · the map and the stops</p>
+          </div>
+        </div>
+
+        <div className="cover__foot">
+          <div className="cover__foot-main">
+            <p className="cover__line">A record of the days outside — open to anyone, written by one.</p>
+            <div className="cover__actions">
+              {owner ? (
                 <Link to="/hikes/new" className="btn btn--primary">
                   Log a hike
                 </Link>
-                <ShareButton label="Copy share link" />
-              </>
-            ) : (
+              ) : null}
               <ShareButton label="Copy share link" />
-            )}
+            </div>
+          </div>
+          <div className="cover__coords">
+            <span>Shared link</span>
+            <span>Owner-only entries</span>
           </div>
         </div>
-        <TrailGlyph seed="trail-journal-hero" className="hero__glyph" />
       </section>
 
       {owner === false ? <ReadOnlyNote ownerKnown /> : null}
@@ -75,37 +101,53 @@ export default function JournalPage({ owner }) {
         <FeaturedHike hike={state.hikes[0]} owner={owner} />
       ) : null}
 
-      {state.status === 'loading' ? <p className="muted">Loading hikes…</p> : null}
-      {state.status === 'error' ? <p className="form-error">Could not load hikes: {state.error}</p> : null}
+      {state.status === 'loading' ? (
+        <div className="log">
+          <p className="mono-label">Loading hikes…</p>
+        </div>
+      ) : null}
+      {state.status === 'error' ? (
+        <div className="log">
+          <p className="form-error">Could not load hikes: {state.error}</p>
+        </div>
+      ) : null}
 
       {state.status === 'ready' ? (
         <>
-          <StatsBar hikes={state.hikes} />
-          {state.hikes.length === 0 ? (
-            <div className="empty">
-              <h2>No hikes yet</h2>
-              <p>
-                The journal is empty. {owner ? 'Log the first hike to start it off.' : 'The owner has not added a hike yet.'}
-              </p>
-              {owner ? (
-                <Link to="/hikes/new" className="btn btn--primary">
-                  Log a hike
-                </Link>
-              ) : null}
+          <section className="log">
+            <div className="log__inner">
+              <div className="log__head">
+                <div>
+                  <p className="mono-label mono-label--brass">The log — every entry</p>
+                  <h2 className="display log__title">
+                    Days on <em>the trail.</em>
+                  </h2>
+                </div>
+                <span className="log__count">
+                  {count} {count === 1 ? 'entry' : 'entries'}
+                </span>
+              </div>
+
+              {state.hikes.length === 0 ? (
+                <div className="empty">
+                  <h2>No hikes yet</h2>
+                  <p>
+                    The journal is empty.{' '}
+                    {owner ? 'Log the first hike to start it off.' : 'The owner has not added a hike yet.'}
+                  </p>
+                  {owner ? (
+                    <Link to="/hikes/new" className="btn btn--primary">
+                      Log a hike
+                    </Link>
+                  ) : null}
+                </div>
+              ) : (
+                state.hikes.map((hike, index) => <HikeCard key={hike.id} hike={hike} index={index} />)
+              )}
             </div>
-          ) : (
-            <>
-              <div className="section-head">
-                <h2>All hikes</h2>
-                <span className="section-head__count">{state.hikes.length} entries</span>
-              </div>
-              <div className="hike-grid">
-                {state.hikes.map((hike) => (
-                  <HikeCard key={hike.id} hike={hike} />
-                ))}
-              </div>
-            </>
-          )}
+          </section>
+
+          <StatsBar hikes={state.hikes} />
         </>
       ) : null}
     </div>
