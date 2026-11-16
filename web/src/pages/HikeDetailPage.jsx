@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Link, navigate } from '../router.jsx';
+import ItineraryList from '../components/ItineraryList.jsx';
+import RouteMap from '../components/RouteMap.jsx';
 import ShareButton from '../components/ShareButton.jsx';
 import TrailGlyph from '../components/TrailGlyph.jsx';
 import { difficultySlug, formatDate, formatDistance, formatDuration, formatElevation } from '../format.js';
@@ -60,6 +62,7 @@ export default function HikeDetailPage({ hikeId, owner }) {
 
   const hike = state.hike;
   const paragraphs = (hike.notes || '').split(/\n{2,}/).filter(Boolean);
+  const descriptionParagraphs = (hike.description || '').split(/\n{2,}/).filter(Boolean);
   const shareUrl = `${window.location.origin}/hike/${hike.id}`;
 
   return (
@@ -97,6 +100,27 @@ export default function HikeDetailPage({ hikeId, owner }) {
             <dd>{formatDate(hike.createdAt.slice(0, 10))}</dd>
           </div>
         </dl>
+
+        {Array.isArray(hike.route?.points) && hike.route.points.length > 1 ? (
+          <div className="detail__map">
+            <RouteMap points={hike.route.points} label={`Route map for ${hike.title}`} />
+            <p className="route-meta">
+              GPS track · {hike.route.points.length} points
+              {hike.route.distanceKm ? ` · ${formatDistance(hike.route.distanceKm)}` : ''}
+            </p>
+          </div>
+        ) : null}
+
+        {descriptionParagraphs.length > 0 ? (
+          <section className="detail__notes">
+            <h2>About this hike</h2>
+            {descriptionParagraphs.map((paragraph) => (
+              <p key={paragraph.slice(0, 24)}>{paragraph}</p>
+            ))}
+          </section>
+        ) : null}
+
+        <ItineraryList stops={hike.itinerary} />
 
         {paragraphs.length > 0 ? (
           <section className="detail__notes">

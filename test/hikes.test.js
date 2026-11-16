@@ -355,6 +355,122 @@ describe('sessions are bound to the current OWNER_PASSWORD', () => {
   });
 });
 
+const SAMPLE_GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="trail-journal-test">
+  <trk><name>Test ridge</name><trkseg>
+    <trkpt lat="37.8327" lon="-119.4649"><ele>2480</ele></trkpt>
+    <trkpt lat="37.8296" lon="-119.4692"><ele>2560</ele></trkpt>
+    <trkpt lat="37.8251" lon="-119.4738"><ele>2710</ele></trkpt>
+    <trkpt lat="37.8202" lon="-119.4791"><ele>2900</ele></trkpt>
+  </trkseg></trk>
+</gpx>`;
+
+describe('route, description and itinerary on hike writes', () => {
+  it('stores a route parsed from an uploaded GPX track', async () => {
+    const { cookie } = await signIn();
+    const created = await request('/api/hikes', {
+      method: 'POST',
+      cookie,
+      body: hikePayload({
+        title: 'GPX route entry',
+        routeGpx: SAMPLE_GPX,
+        // a client must not be able to inject a route directly
+        route: { points: [[0, 0]], distanceKm: 999, ascentM: 999 },
+      }),
+    });
+
+    assert.equal(created.status, 201);
+    const hike = created.data.hike;
+    assert.equal(hike.route.points.length, 4);
+    assert.deepEqual(hike.route.points[0], [37.8327, -119.4649]);
+    assert.notEqual(hike.route.distanceKm, 999);
+    assert.ok(hike.route.distanceKm > 0);
+    assert.ok(hike.route.ascentM > 0);
+
+    try {
+      const reread = await request(`/api/hikes/${hike.id}`);
+      assert.equal(reread.data.hike.route.points.length, 4);
+      assert.equal(reread.data.hike.route.sourcePoints, 4);
+    } finally {
+      await request(`/api/hikes/${hike.id}`, { method: 'DELETE', cookie });
+    }
+  });
+
+  it('rejects a file with no usable track points', async () => {
+    const { cookie } = await signIn();
+    const res = await request('/api/hikes', {
+      method: 'POST',
+      cookie,
+      body: hikePayload({ title: 'Bad gpx', routeGpx: '<gpx><trk><trkseg></trkseg></trk></gpx>' }),
+    });
+
+    assert.equal(res.status, 400);
+    assert.ok(res.data.fields.routeGpx);
+  });
+
+  it('rejects an anonymous GPX upload', async () => {
+    const res = await request('/api/hikes', {
+      method: 'POST',
+      body: hikePayload({ title: 'Anonymous gpx', routeGpx: SAMPLE_GPX }),
+    });
+
+    assert.equal(res.status, 401);
+    assert.ok(!(await titles()).includes('Anonymous gpx'));
+  });
+
+  it('keeps the stored route when an update sends no track', async () => {
+    const { cookie, hike } = await createAsOwner({ title: 'Route kept', routeGpx: SAMPLE_GPX });
+
+    try {
+      assert.equal(hike.route.points.length, 4);
+      const updated = await request(`/api/hikes/${hike.id}`, {
+        method: 'PUT',
+        cookie,
+        body: hikePayload({ title: 'Route kept, renamed' }),
+      });
+
+      assert.equal(updated.status, 200);
+      assert.equal(updated.data.hike.title, 'Route kept, renamed');
+      assert.equal(updated.data.hike.route.points.length, 4);
+    } finally {
+      await request(`/api/hikes/${hike.id}`, { method: 'DELETE', cookie });
+    }
+  });
+
+  it('stores the description and a validated itinerary', async () => {
+    const { cookie, hike } = await createAsOwner({
+      title: 'Itinerary entry',
+      description: 'A short ridge walk above the valley.\n\nSecond paragraph.',
+      itinerary: [
+        { time: '7:30 AM', name: 'Trailhead', note: 'Coffee and a headlamp check.' },
+        { time: '9:00 AM', name: 'Ridge', note: '' },
+      ],
+    });
+
+    try {
+      assert.equal(hike.description, 'A short ridge walk above the valley.\n\nSecond paragraph.');
+      assert.deepEqual(hike.itinerary, [
+        { time: '7:30 AM', name: 'Trailhead', note: 'Coffee and a headlamp check.' },
+        { time: '9:00 AM', name: 'Ridge', note: '' },
+      ]);
+    } finally {
+      await request(`/api/hikes/${hike.id}`, { method: 'DELETE', cookie });
+    }
+  });
+
+  it('rejects an itinerary stop without a name', async () => {
+    const { cookie } = await signIn();
+    const res = await request('/api/hikes', {
+      method: 'POST',
+      cookie,
+      body: hikePayload({ title: 'Nameless stop', itinerary: [{ time: '7:00 AM', name: '', note: 'x' }] }),
+    });
+
+    assert.equal(res.status, 400);
+    assert.match(res.data.fields.itinerary, /needs a name/i);
+  });
+});
+
 describe('without a configured OWNER_PASSWORD', () => {
   it('fails closed', async () => {
     const previous = process.env.OWNER_PASSWORD;

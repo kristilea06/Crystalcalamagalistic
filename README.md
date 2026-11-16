@@ -3,6 +3,11 @@
 A shared hike journal. Anyone with the link can read every entry (distance, climb, time on
 trail, field notes); only the owner can sign in and add, edit or delete hikes.
 
+The home page features the newest hike — description, route map drawn from an uploaded GPX
+track, timed itinerary and stats — with the full journal listed below. Entry pages repeat the
+map and itinerary. Attach a `.gpx` file and add itinerary stops in the hike form; entries
+created before those fields existed render without a map until you add one.
+
 ## Run it
 
 ```bash

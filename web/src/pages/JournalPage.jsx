@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Link } from '../router.jsx';
+import FeaturedHike from '../components/FeaturedHike.jsx';
 import HikeCard from '../components/HikeCard.jsx';
 import StatsBar from '../components/StatsBar.jsx';
 import ShareButton from '../components/ShareButton.jsx';
@@ -69,6 +70,10 @@ export default function JournalPage({ owner }) {
       </section>
 
       {owner === false ? <ReadOnlyNote ownerKnown /> : null}
+
+      {state.status === 'ready' && state.hikes.length > 0 ? (
+        <FeaturedHike hike={state.hikes[0]} owner={owner} />
+      ) : null}
 
       {state.status === 'loading' ? <p className="muted">Loading hikes…</p> : null}
       {state.status === 'error' ? <p className="form-error">Could not load hikes: {state.error}</p> : null}

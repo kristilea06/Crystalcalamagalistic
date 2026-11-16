@@ -39,6 +39,26 @@ password and throttled (10 tries / 10 min per IP); with no `OWNER_PASSWORD` set 
 503 rather than silently locking the owner out. Hike payloads are re-built from validated
 fields only, so clients cannot inject `id`, `createdAt` or other stored properties.
 
+## Routes, itinerary and the home page
+
+Hikes carry three fields beyond the basics: `description`, `itinerary`
+(`[{time, name, note}]`) and `route` (`{points: [[lat, lng]], distanceKm, ascentM,
+sourcePoints}`). The owner attaches a `.gpx` in the form; the browser sends its raw text as
+`routeGpx` and `server/gpx.js` parses it into the stored route (sampled to 500 points), so
+the map only ever draws server-derived coordinates — a client-supplied `route` is ignored.
+`express.json({ limit: '8mb' })` exists for that track text; keep the 6 MB `routeGpx` cap in
+`parseHike` consistent with it.
+
+The home page (`web/src/pages/JournalPage.jsx`) features the newest hike — description,
+route map, itinerary timeline and stats — with the full list below. Leaflet (`RouteMap.jsx`)
+is used directly, not react-leaflet, and draws `circleMarker`s so no marker image assets are
+needed. The route is a polyline over OpenStreetMap tiles, so a browser without network still
+shows the track on the plain map background. The detail page reuses the same components.
+Entries with no route (all three seeds predate this on an existing data volume) render
+without a map; the featured card offers the owner an "upload a GPX track" link instead.
+`server/seed.js` fixtures already include description, itinerary and a sample route, so a
+fresh volume shows the full home page.
+
 ## Tests
 
 `server/app.js` exports `createApp()` (no listener); `server/index.js` only listens. That

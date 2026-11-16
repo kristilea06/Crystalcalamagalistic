@@ -9,6 +9,7 @@ import {
   ownerPasswordConfigured,
   ownerPasswordMatches,
 } from './auth.js';
+import { parseGpx } from './gpx.js';
 import { addHike, getHike, listHikes, removeHike, replaceHike } from './store.js';
 
 // --- owner-only enforcement -------------------------------------------------
@@ -60,10 +61,57 @@ function parseHike(body) {
   const notes = String(body?.notes ?? '').trim();
   if (notes.length > 2000) errors.notes = 'Keep notes under 2000 characters.';
 
+  const description = String(body?.description ?? '').trim();
+  if (description.length > 4000) errors.description = 'Keep the description under 4000 characters.';
+
+  const itinerary = [];
+  if (body?.itinerary !== undefined && body?.itinerary !== null) {
+    if (!Array.isArray(body.itinerary)) {
+      errors.itinerary = 'Send the itinerary as a list of stops.';
+    } else if (body.itinerary.length > 30) {
+      errors.itinerary = 'Keep the itinerary to 30 stops or fewer.';
+    } else {
+      body.itinerary.forEach((stop, index) => {
+        const time = String(stop?.time ?? '').trim();
+        const name = String(stop?.name ?? '').trim();
+        const note = String(stop?.note ?? '').trim();
+        if (!name) errors.itinerary = `Stop ${index + 1} needs a name.`;
+        else if (name.length > 120) errors.itinerary = `Keep stop ${index + 1}'s name under 120 characters.`;
+        else if (time.length > 40) errors.itinerary = `Keep stop ${index + 1}'s time short.`;
+        else if (note.length > 300) errors.itinerary = `Keep stop ${index + 1}'s note under 300 characters.`;
+        itinerary.push({ time, name, note });
+      });
+    }
+  }
+
+  // The route is rebuilt from the uploaded GPX, never taken from the request as-is.
+  let route;
+  if (typeof body?.routeGpx === 'string' && body.routeGpx.trim()) {
+    if (body.routeGpx.length > 6_000_000) {
+      errors.routeGpx = 'That track file is larger than 6 MB.';
+    } else {
+      const parsedRoute = parseGpx(body.routeGpx);
+      if (parsedRoute.error) errors.routeGpx = parsedRoute.error;
+      else route = parsedRoute;
+    }
+  }
+
   if (Object.keys(errors).length > 0) return { errors };
 
   return {
-    value: { title, date, location, distanceKm, elevationGainM, durationMin, difficulty, notes },
+    value: {
+      title,
+      date,
+      location,
+      distanceKm,
+      elevationGainM,
+      durationMin,
+      difficulty,
+      description,
+      notes,
+      itinerary,
+      ...(route ? { route } : {}),
+    },
   };
 }
 
@@ -74,7 +122,8 @@ export function createApp() {
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '64kb' }));
+  // Larger than a normal payload because a GPX track arrives as text in the body.
+  app.use(express.json({ limit: '8mb' }));
 
   // Small in-memory throttle so the owner password cannot be guessed in bulk.
   const attempts = new Map();
