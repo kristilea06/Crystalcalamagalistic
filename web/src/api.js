@@ -38,4 +38,8 @@ export const api = {
   createHike: (hike) => request('/api/hikes', { method: 'POST', body: hike }),
   updateHike: (id, hike) => request(`/api/hikes/${encodeURIComponent(id)}`, { method: 'PUT', body: hike }),
   deleteHike: (id) => request(`/api/hikes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getPlan: () => request('/api/plan'),
+  updatePlan: (plan) => request('/api/plan', { method: 'PUT', body: plan }),
+  addPlanNote: (note) => request('/api/plan/notes', { method: 'POST', body: note }),
+  deletePlanNote: (id) => request(`/api/plan/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

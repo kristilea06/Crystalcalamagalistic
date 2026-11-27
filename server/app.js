@@ -10,7 +10,19 @@ import {
   ownerPasswordMatches,
 } from './auth.js';
 import { parseGpx } from './gpx.js';
-import { addHike, getHike, listHikes, removeHike, replaceHike } from './store.js';
+import { parsePlan } from './plan.js';
+import {
+  addHike,
+  addPlanNote,
+  getHike,
+  listHikes,
+  listPlanNotes,
+  readPlan,
+  removeHike,
+  removePlanNote,
+  replaceHike,
+  writePlan,
+} from './store.js';
 
 // --- owner-only enforcement -------------------------------------------------
 
@@ -232,6 +244,70 @@ export function createApp() {
     const removed = await removeHike(req.params.id);
     if (!removed) {
       res.status(404).json({ error: 'That hike is not in the journal.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  // --- trip plan ------------------------------------------------------------
+
+  app.get('/api/plan', async (req, res) => {
+    const [plan, notes] = await Promise.all([readPlan(), listPlanNotes()]);
+    res.json({ plan, notes });
+  });
+
+  app.put('/api/plan', requireOwner, async (req, res) => {
+    const existing = await readPlan();
+    const parsed = parsePlan(req.body, existing);
+    if (parsed.errors) {
+      res.status(400).json({ error: 'Check the highlighted fields.', fields: parsed.errors });
+      return;
+    }
+    const plan = { ...parsed.value, updatedAt: new Date().toISOString() };
+    await writePlan(plan);
+    res.json({ plan });
+  });
+
+  // Anyone with the link can leave a field note; only the owner can remove one.
+  const noteAttempts = new Map();
+  const NOTE_WINDOW_MS = 10 * 60 * 1000;
+  const NOTE_MAX = 20;
+
+  app.post('/api/plan/notes', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    const entry = noteAttempts.get(ip);
+    const active = entry && entry.resetAt > Date.now() ? entry : { count: 0, resetAt: Date.now() + NOTE_WINDOW_MS };
+    if (active.count >= NOTE_MAX) {
+      res.status(429).json({ error: 'That is a lot of notes. Try again in a few minutes.' });
+      return;
+    }
+
+    const name = String(req.body?.name ?? '').trim().slice(0, 60);
+    const body = String(req.body?.body ?? '').trim();
+    if (!body) {
+      res.status(400).json({ error: 'Write a note before adding it.' });
+      return;
+    }
+    if (body.length > 500) {
+      res.status(400).json({ error: 'Keep notes under 500 characters.' });
+      return;
+    }
+
+    noteAttempts.set(ip, { count: active.count + 1, resetAt: active.resetAt });
+    const note = {
+      id: `n_${randomUUID()}`,
+      name: name || 'A visitor',
+      body,
+      createdAt: new Date().toISOString(),
+    };
+    await addPlanNote(note);
+    res.status(201).json({ note });
+  });
+
+  app.delete('/api/plan/notes/:id', requireOwner, async (req, res) => {
+    const removed = await removePlanNote(req.params.id);
+    if (!removed) {
+      res.status(404).json({ error: 'That note is no longer here.' });
       return;
     }
     res.json({ ok: true });

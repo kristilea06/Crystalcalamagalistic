@@ -1,0 +1,1127 @@
+/* ---------- trip plan / field book ---------- */
+
+.plan {
+  background: var(--paper);
+}
+
+.plan-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+.plan-section {
+  padding: 96px 0;
+  border-top: 1px solid var(--line);
+}
+
+.plan-h2 {
+  margin: 14px 0 0;
+  font-size: clamp(34px, 4.6vw, 62px);
+  line-height: 0.98;
+}
+
+.plan-h2 em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.plan-prose {
+  margin: 22px 0 0;
+  max-width: 62ch;
+  font-size: clamp(18px, 1.5vw, 22px);
+  line-height: 1.55;
+}
+
+.plan-prose--italic {
+  font-style: italic;
+  color: rgba(20, 20, 19, 0.75);
+}
+
+/* ---------- cover ---------- */
+
+.plan-cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+  min-height: min(92vh, 900px);
+  padding: 32px 40px 28px;
+  overflow: hidden;
+  background: #141413;
+  color: var(--paper);
+}
+
+.plan-cover__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.plan-cover__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.12) 44%,
+    rgba(0, 0, 0, 0.8) 100%
+  );
+}
+
+.plan-cover__top,
+.plan-cover__body,
+.plan-cover__foot {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.plan-cover__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.plan-cover__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.plan-cover__kicker {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #e8d9be;
+}
+
+.plan-cover__badge {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 5px 9px;
+  border: 1px solid var(--brass);
+  background: rgba(0, 0, 0, 0.45);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--paper);
+}
+
+.plan-cover__badge--solid {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: #141413;
+}
+
+.plan-cover__title {
+  margin: 20px 0 0;
+  font-size: clamp(56px, 11vw, 148px);
+  line-height: 0.86;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+}
+
+.plan-cover__meta {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 24px 40px;
+  margin-top: 28px;
+  width: 100%;
+}
+
+.plan-cover__meta em {
+  font-size: clamp(22px, 2.6vw, 32px);
+  line-height: 1.05;
+}
+
+.plan-cover__dates {
+  margin-left: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.plan-cover__rule {
+  flex: 1;
+  min-width: 40px;
+  height: 1px;
+  margin-bottom: 12px;
+  background: rgba(248, 245, 240, 0.35);
+}
+
+.plan-cover__standfirst {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 19px;
+  line-height: 1.45;
+  color: rgba(248, 245, 240, 0.9);
+}
+
+.plan-cover__tags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, auto));
+  gap: 12px 28px;
+  width: 100%;
+  margin: 34px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid rgba(248, 245, 240, 0.3);
+  list-style: none;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.plan-cover__tags li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.plan-cover__tags li::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+.plan-cover__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(248, 245, 240, 0.8);
+}
+
+.plan-cover__edit {
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--brass);
+  color: var(--brass);
+}
+
+.plan-cover__edit--quiet {
+  border-bottom-color: rgba(248, 245, 240, 0.4);
+  color: rgba(248, 245, 240, 0.75);
+}
+
+/* ---------- why ---------- */
+
+.plan-why__grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 56px;
+  align-items: start;
+}
+
+.plan-figure {
+  margin: 0;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.plan-figure img {
+  display: block;
+  width: 100%;
+  height: 440px;
+  object-fit: cover;
+}
+
+.plan-figure figcaption {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--paper-tint);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.plan-figure--tight {
+  margin-top: 30px;
+}
+
+.plan-figure--inline {
+  margin-top: 32px;
+}
+
+.plan-why__aside {
+  align-self: start;
+}
+
+.plan-why__aside .plan-note {
+  margin-top: 0;
+}
+
+.plan-day--text {
+  grid-template-columns: 92px minmax(0, 1fr);
+}
+
+.plan-figure--tight img {
+  height: 300px;
+}
+
+.plan-note {
+  margin-top: 32px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--moss);
+  background: rgba(239, 233, 225, 0.5);
+}
+
+.plan-note__title {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+.plan-note p:last-child {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+/* ---------- itinerary ---------- */
+
+.plan-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px 48px;
+  flex-wrap: wrap;
+}
+
+.plan-lead {
+  margin: 0;
+  max-width: 38ch;
+  font-size: 20px;
+  line-height: 1.45;
+}
+
+.plan-sheet {
+  margin-top: 40px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  background: var(--paper-tint);
+}
+
+.plan-sheet__note {
+  margin: 10px 0 0;
+  max-width: 80ch;
+  font-size: 21px;
+  line-height: 1.45;
+}
+
+.plan-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-tags li {
+  padding: 7px 11px;
+  border: 1px solid var(--line-strong);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.plan-day {
+  display: grid;
+  grid-template-columns: 92px 300px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  padding: 44px 0;
+  border-top: 1px solid var(--line);
+}
+
+.plan-day:first-of-type {
+  margin-top: 44px;
+}
+
+.plan-day__rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan-day__no {
+  font-family: var(--display);
+  font-size: 46px;
+  line-height: 0.9;
+}
+
+.plan-day__date {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.plan-day__figure {
+  margin: 0;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.plan-day__figure img {
+  display: block;
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+}
+
+.plan-day__title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(22px, 2.1vw, 30px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.plan-day__miles {
+  margin: 10px 0 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.plan-meals {
+  margin: 24px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.plan-meals div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-meals dt {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.plan-meals dd {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.plan-day__note {
+  margin: 16px 0 0;
+  font-size: 18px;
+  font-style: italic;
+  color: rgba(20, 20, 19, 0.75);
+}
+
+.plan-day__stove {
+  margin: 14px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--moss);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--moss);
+  line-height: 1.6;
+}
+
+/* ---------- shopping ---------- */
+
+.plan-shop {
+  background: var(--paper-tint);
+}
+
+.plan-shop__grid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 56px;
+  align-items: start;
+}
+
+.plan-totals {
+  margin: 28px 0 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.plan-totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-totals dt {
+  font-size: 19px;
+}
+
+.plan-totals dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.plan-totals--quiet dt {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.plan-fineprint {
+  margin: 16px 0 0;
+  max-width: 46ch;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.plan-groups {
+  display: grid;
+  gap: 28px;
+}
+
+.plan-group__title {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 22px;
+}
+
+.plan-group ul {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.plan-group li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+}
+
+.plan-group__value {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--moss);
+}
+
+/* ---------- prep ---------- */
+
+.plan-prep__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  align-items: start;
+  margin-top: 40px;
+}
+
+.plan-prep__kitchen dl {
+  margin: 16px 0 0;
+}
+
+.plan-prep__kitchen div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-prep__kitchen dt {
+  font-family: var(--display);
+  font-size: 19px;
+}
+
+.plan-prep__kitchen dd {
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: rgba(20, 20, 19, 0.78);
+}
+
+.plan-prep__stove {
+  padding: 26px 26px 22px;
+  border: 1px solid var(--moss);
+  background: var(--moss);
+  color: var(--paper);
+}
+
+.plan-prep__stove .mono-label {
+  color: rgba(248, 245, 240, 0.65);
+}
+
+.plan-prep__stove ul {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-prep__stove li {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(248, 245, 240, 0.15);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.plan-prep__stove li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.plan-prep__trace {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(248, 245, 240, 0.25);
+}
+
+.plan-prep__trace .mono-label {
+  color: var(--brass);
+}
+
+.plan-prep__trace p:last-child {
+  margin: 6px 0 0;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+/* ---------- gear ---------- */
+
+.plan-gear__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  align-items: start;
+}
+
+.plan-weights {
+  margin-top: 26px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  background: var(--paper-tint);
+}
+
+.plan-weights dl {
+  margin: 12px 0 0;
+}
+
+.plan-weights div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-weights div:last-child {
+  border-bottom: 0;
+}
+
+.plan-weights div:last-child dt {
+  font-family: var(--display);
+}
+
+.plan-weights dt {
+  font-size: 18px;
+}
+
+.plan-weights dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.plan-count {
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.plan-gear__list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.plan-gear__list li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-gear__num {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--brass);
+}
+
+.plan-gear__name {
+  flex: 1;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.plan-gear__value {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.plan-gear-notes {
+  margin-top: 26px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+}
+
+.plan-gear-notes ul {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-gear-notes li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.plan-gear-notes li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+/* ---------- safety ---------- */
+
+.plan-safety {
+  background: var(--paper-tint);
+}
+
+.plan-safety__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  align-items: start;
+}
+
+.plan-safety__title {
+  margin: 14px 0 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.plan-safety__title em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.plan-safety__list {
+  display: grid;
+  gap: 14px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-safety__list li {
+  position: relative;
+  padding: 0 0 12px 20px;
+  border-bottom: 1px solid var(--line);
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.plan-safety__list li::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  color: var(--brass);
+}
+
+.plan-skin {
+  padding: 24px 26px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.plan-skin__body {
+  margin: 12px 0 0;
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+.plan-skin__footer {
+  margin: 18px 0 0;
+  font-size: 17px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+/* ---------- field notes ---------- */
+
+.plan-notes__grid {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  gap: 56px;
+  align-items: start;
+}
+
+.plan-note-form {
+  display: grid;
+  gap: 22px;
+  margin-top: 26px;
+}
+
+.plan-note-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.plan-note-form__count {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.plan-notes ul {
+  display: grid;
+  margin: 16px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.plan-fieldnote {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-fieldnote__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.plan-fieldnote__name {
+  color: var(--moss);
+}
+
+.plan-fieldnote__when {
+  color: var(--muted);
+}
+
+.plan-fieldnote__body {
+  margin: 8px 0 0;
+  font-size: 19px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.plan-fieldnote__delete {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #8c2f22;
+  cursor: pointer;
+}
+
+.plan-fieldnote__delete:hover {
+  border-bottom-color: #8c2f22;
+}
+
+.plan-notes__empty {
+  margin: 14px 0 0;
+  font-style: italic;
+  color: var(--muted);
+}
+
+/* ---------- epilogue ---------- */
+
+.plan-epilogue {
+  position: relative;
+  padding: 100px 40px 60px;
+  overflow: hidden;
+  background: #141413;
+  color: var(--paper);
+}
+
+.plan-epilogue__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+}
+
+.plan-epilogue__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(20, 20, 19, 0.86), rgba(20, 20, 19, 0.5));
+}
+
+.plan-epilogue__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.plan-epilogue__quote {
+  margin: 18px 0 0;
+  max-width: 22ch;
+  font-size: clamp(30px, 4.6vw, 60px);
+  line-height: 1.03;
+}
+
+.plan-epilogue__body {
+  margin: 24px 0 0;
+  max-width: 56ch;
+  font-size: 20px;
+  line-height: 1.5;
+  color: rgba(248, 245, 240, 0.85);
+}
+
+.plan-epilogue__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 44px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(248, 245, 240, 0.25);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(248, 245, 240, 0.7);
+}
+
+/* ---------- owner editor ---------- */
+
+.plan-edit {
+  margin-top: 34px;
+}
+
+.plan-edit__block {
+  padding: 28px 0 10px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.plan-edit__title {
+  margin: 0 0 22px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 24px;
+}
+
+.plan-edit__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 32px;
+}
+
+.plan-edit__hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.plan-edit__day {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 28px;
+  margin: 8px 0 0;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+}
+
+.plan-edit__day legend {
+  padding: 0 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.plan-edit__actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 28px 0 40px;
+  border-top: 1px solid var(--line-strong);
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 1000px) {
+  .plan-wrap,
+  .plan-cover,
+  .plan-epilogue {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .plan-section {
+    padding: 72px 0;
+  }
+
+  .plan-why__grid,
+  .plan-shop__grid,
+  .plan-prep__grid,
+  .plan-gear__grid,
+  .plan-safety__grid,
+  .plan-notes__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .plan-day {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .plan-day__figure {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .plan-day__figure img {
+    height: 240px;
+  }
+}
+
+@media (max-width: 700px) {
+  .plan-wrap,
+  .plan-cover,
+  .plan-epilogue {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .plan-section {
+    padding: 56px 0;
+  }
+
+  .plan-cover {
+    min-height: 88vh;
+    padding-top: 24px;
+    padding-bottom: 22px;
+  }
+
+  .plan-cover__top {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+  }
+
+  .plan-day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 32px 0;
+  }
+
+  .plan-day__rail {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 14px;
+  }
+
+  .plan-day__no {
+    font-size: 34px;
+  }
+
+  .plan-meals div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .plan-figure img {
+    height: 300px;
+  }
+
+  .plan-edit__fields,
+  .plan-edit__day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-epilogue {
+    padding-top: 64px;
+    padding-bottom: 40px;
+  }
+}

@@ -69,6 +69,28 @@ Google Fonts in `web/index.html`. `web/src/feature.css` holds the journal-specif
 Rules are hairline, corners are square, and panels are flat — add new UI inside that system
 rather than reintroducing rounded cards or drop shadows.
 
+## Trip plan ("field book") and field notes
+
+`/plan` is a standalone editorial trip plan — cover, why-this-trip, three-day itinerary with
+meals, grocery list with totals, kitchen prep, weighted gear list, solo safety and epilogue.
+`/plan/edit` is the owner-only editor for the same document.
+
+- Data lives in the `app-data` volume: `plan.json` (`{plan}`) and `plan-notes.json` (`{notes}`).
+  Both are seeded lazily from `defaultPlan()` in `server/plan.js` when the file is missing.
+- `PUT /api/plan` is owner-only and rebuilds the document from validated fields in
+  `parsePlan()`; a client-supplied `heroImage` or day image is ignored. Pairs carry their key
+  name — meals/totals/extras/weights use `{label, value}`, gear/kitchen/grocery items use
+  `{name, value}` — so `parsePlan` passes the right `nameKey` to `pairs()`. Getting that wrong
+  silently renames fields and React starts warning about keys.
+- Field notes are public by design: `POST /api/plan/notes` needs no session (20 notes / 10 min
+  per IP, name optional, body ≤ 500 chars). Only the owner can `DELETE /api/plan/notes/:id`.
+- Photos live in `web/public/plan/` and are never edited from the app. The shared source page
+  this feature came from used mismatched stock photography (wine bars, an urban canal) in the
+  why/gear/epilogue slots, so only the genuine forest photo ships; those slots render without a
+  figure when `image` is empty.
+- To reset the plan to the seed (destroys owner edits), delete `data/plan.json` and restart the
+  service — the in-process cache is only populated on first read.
+
 ## Tests
 
 `server/app.js` exports `createApp()` (no listener); `server/index.js` only listens. That
