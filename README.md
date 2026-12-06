@@ -44,3 +44,25 @@ The session cookie is signed with `SESSION_SECRET` (development fallback also in
 
 Hikes are stored as JSON in the `app-data` volume (`/app/data/hikes.json`) and seeded with
 three example entries the first time the app starts.
+
+## Putting it on a public link
+
+The compose file above is the development stack. To share the journal with a real URL, deploy
+the production image, which builds the frontend once and serves it and the API from a single
+Express process (`server/serve.js`) on `$PORT`:
+
+```bash
+docker build -t trail-journal .
+docker run -p 3000:3000 -v trail-data:/app/data \
+  -e OWNER_PASSWORD='…' -e SESSION_SECRET='…' trail-journal
+```
+
+Render is wired up in `render.yaml`: New → Blueprint, pick this repository, and it creates the
+web service, the `/app/data` disk and both secrets (it asks for `OWNER_PASSWORD` and generates
+`SESSION_SECRET`). The disk needs a paid instance type — on a free instance the container has
+no persistent storage and every posted hike disappears on restart. Any other Docker host works
+the same way: build `Dockerfile`, expose the port, mount a volume at `/app/data`, set
+`OWNER_PASSWORD` and `SESSION_SECRET`.
+
+Once it is live, the home page and `/plan` are readable by anyone with the link; only the owner
+password can post.

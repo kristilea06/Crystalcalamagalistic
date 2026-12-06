@@ -91,6 +91,19 @@ meals, grocery list with totals, kitchen prep, weighted gear list, solo safety a
 - To reset the plan to the seed (destroys owner edits), delete `data/plan.json` and restart the
   service — the in-process cache is only populated on first read.
 
+## Production / deploy
+
+`server/serve.js` is the production entry (`npm start`, `Dockerfile`, `render.yaml`): one Express
+process serves the built frontend from `web/dist` and the API on `$PORT`. `npm run build` is plain
+`vite build` and outputs `web/dist` (gitignored). Keep the dev stack as the way to edit — the image
+is for deployment only.
+
+- `express.static` runs with `redirect: false` on purpose: `web/public/plan/` holds the plan photos,
+  so a directory redirect would turn the `/plan` route into a 301 to `/plan/` before the app shell
+  sees it.
+- The journal data lives at `/app/data`; a deploy without a volume mounted there loses every hike
+  on restart.
+
 ## Tests
 
 `server/app.js` exports `createApp()` (no listener); `server/index.js` only listens. That
