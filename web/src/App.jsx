@@ -8,6 +8,7 @@ import HikeEditorPage from './pages/HikeEditorPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import PlanPage from './pages/PlanPage.jsx';
 import PlanEditorPage from './pages/PlanEditorPage.jsx';
+import BroadcastsPage from './pages/BroadcastsPage.jsx';
 
 function NotFound() {
   return (
@@ -51,6 +52,7 @@ export default function App() {
   else if (path === '/login') page = <LoginPage onSignedIn={() => setOwner(true)} alreadyOwner={owner === true} />;
   else if (path === '/plan') page = <PlanPage owner={owner} />;
   else if (path === '/plan/edit') page = <PlanEditorPage owner={owner} />;
+  else if (path === '/broadcasts') page = <BroadcastsPage owner={owner} />;
   else if (path === '/hikes/new') page = <HikeEditorPage mode="create" owner={owner} />;
   else if (editMatch) page = <HikeEditorPage mode="edit" hikeId={editMatch[1]} owner={owner} />;
   else if (detailMatch) page = <HikeDetailPage hikeId={detailMatch[1]} owner={owner} />;

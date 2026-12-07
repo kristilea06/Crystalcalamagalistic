@@ -11,16 +11,23 @@ import {
 } from './auth.js';
 import { parseGpx } from './gpx.js';
 import { parsePlan } from './plan.js';
+import { MAX_AUDIO_BYTES, parseBroadcast, resolveAudioType } from './broadcasts.js';
 import {
+  addBroadcast,
   addHike,
   addPlanNote,
+  audioPath,
+  getBroadcast,
   getHike,
+  listBroadcasts,
   listHikes,
   listPlanNotes,
   readPlan,
+  removeBroadcast,
   removeHike,
   removePlanNote,
   replaceHike,
+  writeAudio,
   writePlan,
 } from './store.js';
 
@@ -136,6 +143,8 @@ export function createApp() {
   app.disable('x-powered-by');
   // Larger than a normal payload because a GPX track arrives as text in the body.
   app.use(express.json({ limit: '8mb' }));
+  // Audio uploads are the raw body, parsed on that one route only.
+  const rawAudio = express.raw({ type: ['audio/*', 'application/octet-stream'], limit: MAX_AUDIO_BYTES });
 
   // Small in-memory throttle so the owner password cannot be guessed in bulk.
   const attempts = new Map();
@@ -308,6 +317,81 @@ export function createApp() {
     const removed = await removePlanNote(req.params.id);
     if (!removed) {
       res.status(404).json({ error: 'That note is no longer here.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  // --- broadcasts -----------------------------------------------------------
+
+  function withAudioUrl(broadcast) {
+    return { ...broadcast, audioUrl: `/api/broadcasts/${broadcast.id}/audio` };
+  }
+
+  app.get('/api/broadcasts', async (req, res) => {
+    const broadcasts = await listBroadcasts();
+    const sorted = [...broadcasts].sort((a, b) => {
+      if (a.date === b.date) return String(b.createdAt).localeCompare(String(a.createdAt));
+      return a.date < b.date ? 1 : -1;
+    });
+    res.json({ broadcasts: sorted.map(withAudioUrl) });
+  });
+
+  // The recording is the raw request body; title, date and note ride in the query
+  // string so no multipart parser (and no extra dependency) is needed.
+  app.post('/api/broadcasts', requireOwner, rawAudio, async (req, res) => {
+    const type = resolveAudioType(req.get('content-type'), req.query.name);
+    if (!type) {
+      res.status(400).json({
+        error: 'Attach an audio file the browser can play — m4a, mp3, webm, ogg or wav.',
+      });
+      return;
+    }
+
+    const parsed = parseBroadcast(req.query);
+    if (parsed.errors) {
+      res.status(400).json({ error: 'Check the broadcast details.', fields: parsed.errors });
+      return;
+    }
+
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      res.status(400).json({ error: 'The recording did not arrive — pick the file again.' });
+      return;
+    }
+
+    const id = `b_${randomUUID()}`;
+    const file = `${id}.${type.ext}`;
+    await writeAudio(file, req.body);
+
+    const broadcast = {
+      id,
+      ...parsed.value,
+      audio: { file, mime: type.mime, bytes: req.body.length },
+      createdAt: new Date().toISOString(),
+    };
+    await addBroadcast(broadcast);
+    res.status(201).json({ broadcast: withAudioUrl(broadcast) });
+  });
+
+  // sendFile handles Range requests, so listeners can scrub through a recording.
+  app.get('/api/broadcasts/:id/audio', async (req, res) => {
+    const broadcast = await getBroadcast(req.params.id);
+    if (!broadcast) {
+      res.status(404).json({ error: 'That broadcast is not posted.' });
+      return;
+    }
+    res.type(broadcast.audio.mime);
+    res.sendFile(audioPath(broadcast.audio.file), (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).json({ error: 'That recording is missing from the archive.' });
+      }
+    });
+  });
+
+  app.delete('/api/broadcasts/:id', requireOwner, async (req, res) => {
+    const removed = await removeBroadcast(req.params.id);
+    if (!removed) {
+      res.status(404).json({ error: 'That broadcast is not posted.' });
       return;
     }
     res.json({ ok: true });

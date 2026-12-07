@@ -5,6 +5,7 @@ import FeaturedHike from '../components/FeaturedHike.jsx';
 import HikeCard from '../components/HikeCard.jsx';
 import StatsBar from '../components/StatsBar.jsx';
 import ShareButton from '../components/ShareButton.jsx';
+import BroadcastBand from '../components/BroadcastBand.jsx';
 import TrailGlyph from '../components/TrailGlyph.jsx';
 
 function ReadOnlyNote({ ownerKnown }) {
@@ -96,6 +97,8 @@ export default function JournalPage({ owner }) {
       </section>
 
       {owner === false ? <ReadOnlyNote ownerKnown /> : null}
+
+      <BroadcastBand />
 
       {state.status === 'ready' && state.hikes.length > 0 ? (
         <FeaturedHike hike={state.hikes[0]} owner={owner} />

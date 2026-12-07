@@ -91,6 +91,23 @@ meals, grocery list with totals, kitchen prep, weighted gear list, solo safety a
 - To reset the plan to the seed (destroys owner edits), delete `data/plan.json` and restart the
   service — the in-process cache is only populated on first read.
 
+## Broadcasts
+
+`/broadcasts` is the public listening page: the owner posts an audio recording, anyone with the
+link can play or download it. Records live in `broadcasts.json`, the audio itself in
+`data/broadcasts/<id>.<ext>` — both inside the `app-data` volume, so a deploy needs the volume
+mounted at `/app/data` or the recordings vanish with the container.
+
+- The upload is the **raw request body** (`express.raw`, 50 MB cap) with `title`, `date`, `note`
+  and `name` in the query string — no multipart parser and no extra dependency. `resolveAudioType`
+  whitelists the mime type and falls back to the filename extension, because some browsers send
+  `application/octet-stream` for a picked file.
+- `GET /api/broadcasts/:id/audio` uses `res.sendFile`, which gives Range support so listeners can
+  scrub. Deleting a broadcast removes its file too.
+- Owner-only: `POST` and `DELETE /api/broadcasts`. Listing and playback are public.
+- The home page carries a link band to `/broadcasts` (`BroadcastBand.jsx`), and the header nav
+  links it on every page.
+
 ## Production / deploy
 
 `server/serve.js` is the production entry (`npm start`, `Dockerfile`, `render.yaml`): one Express

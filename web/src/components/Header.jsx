@@ -25,6 +25,9 @@ export default function Header({ owner, onOwnerChange }) {
         </Link>
 
         <nav className="site-nav">
+          <Link to="/broadcasts" className="nav-link">
+            Broadcasts
+          </Link>
           <Link to="/plan" className="nav-link">
             Field book
           </Link>

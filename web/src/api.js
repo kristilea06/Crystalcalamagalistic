@@ -7,12 +7,22 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, rawBody, contentType } = {}) {
+  const headers = {};
+  let payload;
+  if (rawBody !== undefined) {
+    payload = rawBody;
+    if (contentType) headers['Content-Type'] = contentType;
+  } else if (body !== undefined) {
+    payload = JSON.stringify(body);
+    headers['Content-Type'] = 'application/json';
+  }
+
   const response = await fetch(path, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers,
+    body: payload,
   });
 
   let data = null;
@@ -42,4 +52,14 @@ export const api = {
   updatePlan: (plan) => request('/api/plan', { method: 'PUT', body: plan }),
   addPlanNote: (note) => request('/api/plan/notes', { method: 'POST', body: note }),
   deletePlanNote: (id) => request(`/api/plan/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  listBroadcasts: () => request('/api/broadcasts'),
+  createBroadcast: ({ title, date, note, file }) => {
+    const query = new URLSearchParams({ title, date, note, name: file.name || '' });
+    return request(`/api/broadcasts?${query}`, {
+      method: 'POST',
+      rawBody: file,
+      contentType: file.type || 'application/octet-stream',
+    });
+  },
+  deleteBroadcast: (id) => request(`/api/broadcasts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

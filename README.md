@@ -45,6 +45,10 @@ The session cookie is signed with `SESSION_SECRET` (development fallback also in
 Hikes are stored as JSON in the `app-data` volume (`/app/data/hikes.json`) and seeded with
 three example entries the first time the app starts.
 
+Broadcasts (`/broadcasts`) are audio recordings the owner posts for anyone to listen to: the
+metadata lives in `/app/data/broadcasts.json` and the audio files in `/app/data/broadcasts/`, so
+a deploy must mount the same volume or the recordings are lost on restart.
+
 ## Putting it on a public link
 
 The compose file above is the development stack. To share the journal with a real URL, deploy
