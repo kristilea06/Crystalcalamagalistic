@@ -17,14 +17,14 @@ export default function BroadcastForm({ onCreated }) {
   const [status, setStatus] = useState({ state: 'idle', error: '' });
   const fileRef = useRef(null);
 
-  const ready = title.trim() && (mode === 'loom' ? url.trim() : file);
+  const ready = title.trim() && (mode === 'link' ? url.trim() : file);
 
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (mode === 'loom') {
+    if (mode === 'link') {
       if (!url.trim()) {
-        setStatus({ state: 'idle', error: 'Paste the Loom share link first.' });
+        setStatus({ state: 'idle', error: 'Paste the video link first.' });
         return;
       }
     } else {
@@ -41,8 +41,8 @@ export default function BroadcastForm({ onCreated }) {
     setStatus({ state: 'saving', error: '' });
     try {
       const data =
-        mode === 'loom'
-          ? await api.createLoomBroadcast({
+        mode === 'link'
+          ? await api.createLinkBroadcast({
               title: title.trim(),
               date,
               note: note.trim(),
@@ -74,8 +74,8 @@ export default function BroadcastForm({ onCreated }) {
             <em>then posted.</em>
           </h2>
           <p className="plan-prose">
-            Pick an audio file you recorded, or paste the share link of a Loom video you already
-            made. Either way it appears here for anyone with the link.
+            Pick an audio file you recorded, or paste the link of a Loom or YouTube video you
+            already made. Either way it appears here for anyone with the link.
           </p>
         </div>
 
@@ -90,10 +90,10 @@ export default function BroadcastForm({ onCreated }) {
             </button>
             <button
               type="button"
-              className={mode === 'loom' ? 'is-active' : ''}
-              onClick={() => setMode('loom')}
+              className={mode === 'link' ? 'is-active' : ''}
+              onClick={() => setMode('link')}
             >
-              Loom link
+              Video link
             </button>
           </div>
 
@@ -124,18 +124,18 @@ export default function BroadcastForm({ onCreated }) {
             />
           </label>
 
-          {mode === 'loom' ? (
-            <label className="field field--wide">
-              <span className="mono-label">Loom share link</span>
+          {mode === 'link' ? (
+            <label className="field field--wide" key="link">
+              <span className="mono-label">Loom or YouTube link</span>
               <input
                 type="url"
                 value={url}
-                placeholder="https://www.loom.com/share/…"
+                placeholder="https://www.loom.com/share/… or https://youtu.be/…"
                 onChange={(event) => setUrl(event.target.value)}
               />
             </label>
           ) : (
-            <label className="field field--wide">
+            <label className="field field--wide" key="file">
               <span className="mono-label">Recording — m4a, mp3, webm, ogg or wav</span>
               <input
                 ref={fileRef}
@@ -155,7 +155,7 @@ export default function BroadcastForm({ onCreated }) {
               {status.state === 'saving' ? 'Posting…' : 'Post broadcast'}
             </button>
             <span className="broadcast-form__hint">
-              {mode === 'loom' ? 'Anyone with the link can watch' : 'Up to 50 MB · anyone can listen'}
+              {mode === 'link' ? 'Anyone with the link can watch' : 'Up to 50 MB · anyone can listen'}
             </span>
           </div>
 

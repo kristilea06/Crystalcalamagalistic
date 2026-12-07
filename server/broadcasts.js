@@ -39,10 +39,12 @@ export function resolveAudioType(mime, filename) {
 }
 
 const LOOM_HOSTS = new Set(['loom.com', 'www.loom.com']);
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be']);
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{6,20}$/;
 
-// A broadcast can also be a Loom share link instead of an uploaded file. Only the
-// video id survives, so the page always embeds loom.com rather than a stored URL.
-export function parseLoomUrl(value) {
+// A broadcast can also be a Loom or YouTube link instead of an uploaded file. Only the
+// video id survives, so the page always embeds the provider rather than a stored URL.
+export function parseVideoLink(value) {
   const raw = String(value || '').trim();
   if (!raw) return null;
 
@@ -53,12 +55,25 @@ export function parseLoomUrl(value) {
     return null;
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  if (!LOOM_HOSTS.has(url.hostname.toLowerCase())) return null;
 
-  const match = url.pathname.match(/^\/(?:share|embed|v)\/([A-Za-z0-9]{16,64})\/?$/);
-  if (!match) return null;
+  const host = url.hostname.toLowerCase();
 
-  return { id: match[1], url: `https://www.loom.com/share/${match[1]}` };
+  if (LOOM_HOSTS.has(host)) {
+    const match = url.pathname.match(/^\/(?:share|embed|v)\/([A-Za-z0-9]{16,64})\/?$/);
+    if (!match) return null;
+    return { source: 'loom', id: match[1], url: `https://www.loom.com/share/${match[1]}` };
+  }
+
+  if (YOUTUBE_HOSTS.has(host)) {
+    const match =
+      url.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{6,20})\/?$/) ||
+      (host === 'youtu.be' ? url.pathname.match(/^\/([A-Za-z0-9_-]{6,20})\/?$/) : null);
+    const id = url.searchParams.get('v') || match?.[1];
+    if (!id || !YOUTUBE_ID.test(id)) return null;
+    return { source: 'youtube', id, url: `https://www.youtube.com/watch?v=${id}` };
+  }
+
+  return null;
 }
 
 export function parseBroadcast(body) {

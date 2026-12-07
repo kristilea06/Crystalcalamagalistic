@@ -104,12 +104,13 @@ mounted at `/app/data` or the recordings vanish with the container.
   `application/octet-stream` for a picked file.
 - `GET /api/broadcasts/:id/audio` uses `res.sendFile`, which gives Range support so listeners can
   scrub. Deleting a broadcast removes its file too.
-- A broadcast is either an uploaded audio file or a Loom link. `POST /api/broadcasts/link`
-  takes JSON `{title, date, note, url}`, and `parseLoomUrl()` keeps only the video id, so the
-  page embeds `loom.com/embed/<id>` and stores no client-supplied URL. Loom records carry
-  `source: 'loom'` and `loom: {id, url}` with no `audio`, so `withAudioUrl` leaves them alone,
-  `/audio` answers 404 and `removeBroadcast` has no file to unlink. There is no Loom OAuth
-  integration — linking the account itself would need a Loom developer app and its credentials.
+- A broadcast is either an uploaded audio file or a Loom/YouTube link. `POST /api/broadcasts/link`
+  takes JSON `{title, date, note, url}`, and `parseVideoLink()` keeps only the provider and video
+  id, so the page embeds `loom.com/embed/<id>` or `youtube.com/embed/<id>` and stores no
+  client-supplied URL. Link records carry `source: 'loom' | 'youtube'` and `video: {id, url}` with
+  no `audio`, so `withAudioUrl` leaves them alone, `/audio` answers 404 and `removeBroadcast` has
+  no file to unlink. There is no Loom or Google OAuth integration — linking either account would
+  need a developer app and its credentials.
 - Owner-only: `POST` and `DELETE /api/broadcasts`. Listing and playback are public.
 - The home page carries a link band to `/broadcasts` (`BroadcastBand.jsx`), and the header nav
   links it on every page.

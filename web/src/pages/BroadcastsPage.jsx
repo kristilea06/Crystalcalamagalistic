@@ -121,10 +121,14 @@ export default function BroadcastsPage({ owner }) {
                       <span className="broadcast__date">{formatDate(broadcast.date)}</span>
                     </div>
                     {broadcast.note ? <p className="broadcast__note">{broadcast.note}</p> : null}
-                    {broadcast.loom ? (
+                    {broadcast.video ? (
                       <div className="broadcast__embed">
                         <iframe
-                          src={`https://www.loom.com/embed/${broadcast.loom.id}`}
+                          src={
+                            broadcast.source === 'youtube'
+                              ? `https://www.youtube.com/embed/${broadcast.video.id}`
+                              : `https://www.loom.com/embed/${broadcast.video.id}`
+                          }
                           title={broadcast.title}
                           frameBorder="0"
                           allowFullScreen
@@ -149,11 +153,11 @@ export default function BroadcastsPage({ owner }) {
                       ) : (
                         <a
                           className="broadcast__link"
-                          href={broadcast.loom.url}
+                          href={broadcast.video.url}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Watch on Loom
+                          {broadcast.source === 'youtube' ? 'Watch on YouTube' : 'Watch on Loom'}
                         </a>
                       )}
                       {owner ? (

@@ -189,7 +189,7 @@ describe('broadcasts', () => {
 
     assert.equal(created.status, 201);
     assert.equal(created.data.broadcast.source, 'loom');
-    assert.equal(created.data.broadcast.loom.id, 'abc123def456abc123def456abc12345');
+    assert.equal(created.data.broadcast.video.id, 'abc123def456abc123def456abc12345');
     assert.equal(created.data.broadcast.audioUrl, undefined);
 
     const list = await request('/api/broadcasts');
@@ -204,6 +204,40 @@ describe('broadcasts', () => {
       cookie,
     });
     assert.equal(removed.status, 200);
+
+    const after = await request('/api/broadcasts');
+    assert.deepEqual(after.data.broadcasts, []);
+  });
+
+  it('accepts a YouTube link and keeps only the video id', async () => {
+    const cookie = await signIn();
+
+    for (const url of [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s',
+      'https://youtu.be/dQw4w9WgXcQ?si=tracking',
+      'https://youtube.com/shorts/dQw4w9WgXcQ',
+    ]) {
+      const created = await request('/api/broadcasts/link', {
+        method: 'POST',
+        body: { title: 'On the ridge', date: '2026-12-15', url },
+        cookie,
+      });
+
+      assert.equal(created.status, 201);
+      assert.equal(created.data.broadcast.source, 'youtube');
+      assert.equal(created.data.broadcast.video.id, 'dQw4w9WgXcQ');
+      assert.equal(created.data.broadcast.video.url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+      assert.equal(created.data.broadcast.audioUrl, undefined);
+
+      await request(`/api/broadcasts/${created.data.broadcast.id}`, { method: 'DELETE', cookie });
+    }
+
+    const notAVideo = await request('/api/broadcasts/link', {
+      method: 'POST',
+      body: { title: 'Channel page', date: '2026-12-15', url: 'https://www.youtube.com/@trailjournal' },
+      cookie,
+    });
+    assert.equal(notAVideo.status, 400);
 
     const after = await request('/api/broadcasts');
     assert.deepEqual(after.data.broadcasts, []);

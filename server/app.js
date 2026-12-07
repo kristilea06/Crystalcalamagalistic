@@ -11,7 +11,7 @@ import {
 } from './auth.js';
 import { parseGpx } from './gpx.js';
 import { parsePlan } from './plan.js';
-import { MAX_AUDIO_BYTES, parseBroadcast, parseLoomUrl, resolveAudioType } from './broadcasts.js';
+import { MAX_AUDIO_BYTES, parseBroadcast, parseVideoLink, resolveAudioType } from './broadcasts.js';
 import {
   addBroadcast,
   addHike,
@@ -338,12 +338,12 @@ export function createApp() {
     res.json({ broadcasts: sorted.map(withAudioUrl) });
   });
 
-  // A Loom share link posted instead of a file; the page embeds Loom's own player.
+  // A Loom or YouTube share link posted instead of a file; the page embeds the player.
   app.post('/api/broadcasts/link', requireOwner, async (req, res) => {
-    const loom = parseLoomUrl(req.body?.url);
-    if (!loom) {
+    const link = parseVideoLink(req.body?.url);
+    if (!link) {
       res.status(400).json({
-        error: 'Paste a Loom share link, like https://www.loom.com/share/…',
+        error: 'Paste a Loom share link or a YouTube video link.',
       });
       return;
     }
@@ -357,8 +357,8 @@ export function createApp() {
     const broadcast = {
       id: `b_${randomUUID()}`,
       ...parsed.value,
-      source: 'loom',
-      loom,
+      source: link.source,
+      video: { id: link.id, url: link.url },
       createdAt: new Date().toISOString(),
     };
     await addBroadcast(broadcast);
