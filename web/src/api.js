@@ -61,5 +61,7 @@ export const api = {
       contentType: file.type || 'application/octet-stream',
     });
   },
+  createLoomBroadcast: ({ title, date, note, url }) =>
+    request('/api/broadcasts/link', { method: 'POST', body: { title, date, note, url } }),
   deleteBroadcast: (id) => request(`/api/broadcasts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

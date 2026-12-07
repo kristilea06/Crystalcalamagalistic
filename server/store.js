@@ -183,10 +183,13 @@ export async function removeBroadcast(id) {
   broadcastCache = next;
   await writeJson(BROADCASTS_FILE, { broadcasts: next });
 
-  try {
-    await fs.unlink(audioPath(found.audio?.file ?? ''));
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+  // Loom broadcasts carry no file, so there is nothing to unlink.
+  if (found.audio?.file) {
+    try {
+      await fs.unlink(audioPath(found.audio.file));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
   }
   return found;
 }

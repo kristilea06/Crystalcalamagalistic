@@ -8,31 +8,53 @@ function today() {
 }
 
 export default function BroadcastForm({ onCreated }) {
+  const [mode, setMode] = useState('audio');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(today);
   const [note, setNote] = useState('');
   const [file, setFile] = useState(null);
+  const [url, setUrl] = useState('');
   const [status, setStatus] = useState({ state: 'idle', error: '' });
   const fileRef = useRef(null);
 
+  const ready = title.trim() && (mode === 'loom' ? url.trim() : file);
+
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!file) {
-      setStatus({ state: 'idle', error: 'Pick a recording first.' });
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setStatus({ state: 'idle', error: 'That recording is larger than 50 MB.' });
-      return;
+
+    if (mode === 'loom') {
+      if (!url.trim()) {
+        setStatus({ state: 'idle', error: 'Paste the Loom share link first.' });
+        return;
+      }
+    } else {
+      if (!file) {
+        setStatus({ state: 'idle', error: 'Pick a recording first.' });
+        return;
+      }
+      if (file.size > MAX_BYTES) {
+        setStatus({ state: 'idle', error: 'That recording is larger than 50 MB.' });
+        return;
+      }
     }
 
     setStatus({ state: 'saving', error: '' });
     try {
-      const data = await api.createBroadcast({ title: title.trim(), date, note: note.trim(), file });
+      const data =
+        mode === 'loom'
+          ? await api.createLoomBroadcast({
+              title: title.trim(),
+              date,
+              note: note.trim(),
+              url: url.trim(),
+            })
+          : await api.createBroadcast({ title: title.trim(), date, note: note.trim(), file });
+
       onCreated(data.broadcast);
       setTitle('');
       setDate(today());
       setNote('');
+      setUrl('');
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';
       setStatus({ state: 'idle', error: '' });
@@ -52,12 +74,29 @@ export default function BroadcastForm({ onCreated }) {
             <em>then posted.</em>
           </h2>
           <p className="plan-prose">
-            Pick an audio file you recorded — a voice note from the trail, a longer dispatch — and
-            give it a name. It appears here for anyone with the link.
+            Pick an audio file you recorded, or paste the share link of a Loom video you already
+            made. Either way it appears here for anyone with the link.
           </p>
         </div>
 
         <form className="broadcast-form" onSubmit={handleSubmit}>
+          <div className="broadcast-mode" role="group" aria-label="Broadcast source">
+            <button
+              type="button"
+              className={mode === 'audio' ? 'is-active' : ''}
+              onClick={() => setMode('audio')}
+            >
+              Upload audio
+            </button>
+            <button
+              type="button"
+              className={mode === 'loom' ? 'is-active' : ''}
+              onClick={() => setMode('loom')}
+            >
+              Loom link
+            </button>
+          </div>
+
           <label className="field">
             <span className="mono-label">Title</span>
             <input
@@ -75,7 +114,7 @@ export default function BroadcastForm({ onCreated }) {
           </label>
 
           <label className="field field--wide">
-            <span className="mono-label">Note — optional</span>
+            <span className="mono-label">Note</span>
             <textarea
               rows={3}
               value={note}
@@ -85,25 +124,39 @@ export default function BroadcastForm({ onCreated }) {
             />
           </label>
 
-          <label className="field field--wide">
-            <span className="mono-label">Recording — m4a, mp3, webm, ogg or wav</span>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="audio/*"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            />
-          </label>
+          {mode === 'loom' ? (
+            <label className="field field--wide">
+              <span className="mono-label">Loom share link</span>
+              <input
+                type="url"
+                value={url}
+                placeholder="https://www.loom.com/share/…"
+                onChange={(event) => setUrl(event.target.value)}
+              />
+            </label>
+          ) : (
+            <label className="field field--wide">
+              <span className="mono-label">Recording — m4a, mp3, webm, ogg or wav</span>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="audio/*"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+            </label>
+          )}
 
           <div className="broadcast-form__actions">
             <button
               type="submit"
               className="btn btn--primary"
-              disabled={status.state === 'saving' || !title.trim() || !file}
+              disabled={status.state === 'saving' || !ready}
             >
               {status.state === 'saving' ? 'Posting…' : 'Post broadcast'}
             </button>
-            <span className="broadcast-form__hint">Up to 50 MB · anyone can listen</span>
+            <span className="broadcast-form__hint">
+              {mode === 'loom' ? 'Anyone with the link can watch' : 'Up to 50 MB · anyone can listen'}
+            </span>
           </div>
 
           {status.error ? <p className="form-error">{status.error}</p> : null}

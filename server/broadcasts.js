@@ -38,6 +38,29 @@ export function resolveAudioType(mime, filename) {
   return null;
 }
 
+const LOOM_HOSTS = new Set(['loom.com', 'www.loom.com']);
+
+// A broadcast can also be a Loom share link instead of an uploaded file. Only the
+// video id survives, so the page always embeds loom.com rather than a stored URL.
+export function parseLoomUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (!LOOM_HOSTS.has(url.hostname.toLowerCase())) return null;
+
+  const match = url.pathname.match(/^\/(?:share|embed|v)\/([A-Za-z0-9]{16,64})\/?$/);
+  if (!match) return null;
+
+  return { id: match[1], url: `https://www.loom.com/share/${match[1]}` };
+}
+
 export function parseBroadcast(body) {
   const errors = {};
 

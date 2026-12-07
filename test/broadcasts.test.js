@@ -159,4 +159,53 @@ describe('broadcasts', () => {
     assert.equal(noTitle.status, 400);
     assert.equal(noTitle.data.fields.title, 'Give the broadcast a name.');
   });
+
+  it('lets the owner post a Loom link instead of a file', async () => {
+    const cookie = await signIn();
+
+    const anonymous = await request('/api/broadcasts/link', {
+      method: 'POST',
+      body: { title: 'Sneaky', date: '2026-12-06', url: 'https://www.loom.com/share/abc123def456abc123def456abc12345' },
+    });
+    assert.equal(anonymous.status, 401);
+
+    const notLoom = await request('/api/broadcasts/link', {
+      method: 'POST',
+      body: { title: 'Elsewhere', date: '2026-12-06', url: 'https://example.com/share/abc123def456abc123def456abc12345' },
+      cookie,
+    });
+    assert.equal(notLoom.status, 400);
+
+    const created = await request('/api/broadcasts/link', {
+      method: 'POST',
+      body: {
+        title: 'Packed out, in video',
+        date: '2026-12-14',
+        note: 'Shot at the campsite.',
+        url: 'https://www.loom.com/share/abc123def456abc123def456abc12345?sid=tracking',
+      },
+      cookie,
+    });
+
+    assert.equal(created.status, 201);
+    assert.equal(created.data.broadcast.source, 'loom');
+    assert.equal(created.data.broadcast.loom.id, 'abc123def456abc123def456abc12345');
+    assert.equal(created.data.broadcast.audioUrl, undefined);
+
+    const list = await request('/api/broadcasts');
+    assert.equal(list.data.broadcasts.length, 1);
+    assert.equal(list.data.broadcasts[0].audioUrl, undefined);
+
+    const audio = await fetch(`${base}/api/broadcasts/${created.data.broadcast.id}/audio`);
+    assert.equal(audio.status, 404);
+
+    const removed = await request(`/api/broadcasts/${created.data.broadcast.id}`, {
+      method: 'DELETE',
+      cookie,
+    });
+    assert.equal(removed.status, 200);
+
+    const after = await request('/api/broadcasts');
+    assert.deepEqual(after.data.broadcasts, []);
+  });
 });

@@ -11,7 +11,7 @@ import {
 } from './auth.js';
 import { parseGpx } from './gpx.js';
 import { parsePlan } from './plan.js';
-import { MAX_AUDIO_BYTES, parseBroadcast, resolveAudioType } from './broadcasts.js';
+import { MAX_AUDIO_BYTES, parseBroadcast, parseLoomUrl, resolveAudioType } from './broadcasts.js';
 import {
   addBroadcast,
   addHike,
@@ -325,6 +325,7 @@ export function createApp() {
   // --- broadcasts -----------------------------------------------------------
 
   function withAudioUrl(broadcast) {
+    if (!broadcast.audio) return broadcast;
     return { ...broadcast, audioUrl: `/api/broadcasts/${broadcast.id}/audio` };
   }
 
@@ -335,6 +336,33 @@ export function createApp() {
       return a.date < b.date ? 1 : -1;
     });
     res.json({ broadcasts: sorted.map(withAudioUrl) });
+  });
+
+  // A Loom share link posted instead of a file; the page embeds Loom's own player.
+  app.post('/api/broadcasts/link', requireOwner, async (req, res) => {
+    const loom = parseLoomUrl(req.body?.url);
+    if (!loom) {
+      res.status(400).json({
+        error: 'Paste a Loom share link, like https://www.loom.com/share/…',
+      });
+      return;
+    }
+
+    const parsed = parseBroadcast(req.body);
+    if (parsed.errors) {
+      res.status(400).json({ error: 'Check the broadcast details.', fields: parsed.errors });
+      return;
+    }
+
+    const broadcast = {
+      id: `b_${randomUUID()}`,
+      ...parsed.value,
+      source: 'loom',
+      loom,
+      createdAt: new Date().toISOString(),
+    };
+    await addBroadcast(broadcast);
+    res.status(201).json({ broadcast });
   });
 
   // The recording is the raw request body; title, date and note ride in the query
@@ -376,8 +404,8 @@ export function createApp() {
   // sendFile handles Range requests, so listeners can scrub through a recording.
   app.get('/api/broadcasts/:id/audio', async (req, res) => {
     const broadcast = await getBroadcast(req.params.id);
-    if (!broadcast) {
-      res.status(404).json({ error: 'That broadcast is not posted.' });
+    if (!broadcast?.audio) {
+      res.status(404).json({ error: 'That broadcast has no recording.' });
       return;
     }
     res.type(broadcast.audio.mime);

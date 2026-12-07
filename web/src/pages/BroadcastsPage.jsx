@@ -45,7 +45,7 @@ export default function BroadcastsPage({ owner }) {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm('Remove this broadcast and its recording?')) return;
+    if (!window.confirm('Remove this broadcast?')) return;
     try {
       await api.deleteBroadcast(id);
       setState((current) => ({
@@ -65,7 +65,7 @@ export default function BroadcastsPage({ owner }) {
         <div className="broadcasts-wrap">
           <div className="broadcasts-cover__top">
             <p>Broadcasts</p>
-            <p>{count === null ? '—' : `${count} ${count === 1 ? 'recording' : 'recordings'}`}</p>
+            <p>{count === null ? '—' : `${count} ${count === 1 ? 'broadcast' : 'broadcasts'}`}</p>
           </div>
 
           <h1 className="display broadcasts-cover__title">
@@ -75,8 +75,8 @@ export default function BroadcastsPage({ owner }) {
 
           <div className="broadcasts-cover__foot">
             <p className="plan-prose">
-              Voice notes and recordings, posted as they happen. Anyone with the link can listen;
-              only the owner can post.
+              Voice notes, recordings and video dispatches, posted as they happen. Anyone with the
+              link can listen or watch; only the owner can post.
             </p>
             <ShareButton url={window.location.origin + '/broadcasts'} label="Copy broadcast link" />
           </div>
@@ -121,17 +121,41 @@ export default function BroadcastsPage({ owner }) {
                       <span className="broadcast__date">{formatDate(broadcast.date)}</span>
                     </div>
                     {broadcast.note ? <p className="broadcast__note">{broadcast.note}</p> : null}
-                    <audio
-                      className="broadcast__player"
-                      controls
-                      preload="metadata"
-                      src={broadcast.audioUrl}
-                    />
+                    {broadcast.loom ? (
+                      <div className="broadcast__embed">
+                        <iframe
+                          src={`https://www.loom.com/embed/${broadcast.loom.id}`}
+                          title={broadcast.title}
+                          frameBorder="0"
+                          allowFullScreen
+                        />
+                      </div>
+                    ) : (
+                      <audio
+                        className="broadcast__player"
+                        controls
+                        preload="metadata"
+                        src={broadcast.audioUrl}
+                      />
+                    )}
                     <div className="broadcast__meta">
-                      <span>{formatBytes(broadcast.audio?.bytes)}</span>
-                      <a className="broadcast__link" href={broadcast.audioUrl} download>
-                        Download
-                      </a>
+                      {broadcast.audio ? (
+                        <>
+                          <span>{formatBytes(broadcast.audio.bytes)}</span>
+                          <a className="broadcast__link" href={broadcast.audioUrl} download>
+                            Download
+                          </a>
+                        </>
+                      ) : (
+                        <a
+                          className="broadcast__link"
+                          href={broadcast.loom.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Watch on Loom
+                        </a>
+                      )}
                       {owner ? (
                         <button
                           type="button"
