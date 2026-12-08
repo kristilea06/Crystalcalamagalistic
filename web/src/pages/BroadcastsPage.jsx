@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { Link } from '../router.jsx';
 import BroadcastForm from '../components/BroadcastForm.jsx';
 import ShareButton from '../components/ShareButton.jsx';
+import YouTubePanel from '../components/YouTubePanel.jsx';
 
 function formatDate(value) {
   const date = new Date(`${value}T12:00:00Z`);
@@ -83,6 +84,7 @@ export default function BroadcastsPage({ owner }) {
         </div>
       </section>
 
+      {owner ? <YouTubePanel onPosted={handleCreated} /> : null}
       {owner ? <BroadcastForm onCreated={handleCreated} /> : null}
 
       <section className="plan-section">

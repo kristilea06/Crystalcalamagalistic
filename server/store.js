@@ -9,11 +9,13 @@ const PLAN_FILE = path.join(DATA_DIR, 'plan.json');
 const PLAN_NOTES_FILE = path.join(DATA_DIR, 'plan-notes.json');
 const BROADCASTS_FILE = path.join(DATA_DIR, 'broadcasts.json');
 const AUDIO_DIR = path.join(DATA_DIR, 'broadcasts');
+const YOUTUBE_FILE = path.join(DATA_DIR, 'youtube.json');
 
 let cache = null;
 let planCache = null;
 let notesCache = null;
 let broadcastCache = null;
+let youtubeCache = null;
 
 async function ensureDir() {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -172,6 +174,39 @@ export async function addBroadcast(broadcast) {
   broadcastCache = next;
   await writeJson(BROADCASTS_FILE, { broadcasts: next });
   return broadcast;
+}
+
+// --- youtube channel link ---------------------------------------------------
+
+// The owner's Google tokens live in the data volume beside everything else, so the
+// link survives a restart but never reaches the client or the repository.
+export async function readYouTube() {
+  if (youtubeCache) return youtubeCache;
+  await ensureDir();
+  try {
+    const raw = await fs.readFile(YOUTUBE_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    youtubeCache = parsed?.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : null;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    youtubeCache = null;
+  }
+  return youtubeCache;
+}
+
+export async function writeYouTube(tokens) {
+  youtubeCache = tokens;
+  await writeJson(YOUTUBE_FILE, { tokens });
+  return tokens;
+}
+
+export async function clearYouTube() {
+  youtubeCache = null;
+  try {
+    await fs.unlink(YOUTUBE_FILE);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
 }
 
 export async function removeBroadcast(id) {

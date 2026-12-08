@@ -2,6 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export const COOKIE_NAME = 'trail_owner';
 export const SESSION_MAX_AGE_S = 60 * 60 * 24 * 30;
+// Holds the signed OAuth state between the Google redirect and its callback.
+export const OAUTH_STATE_COOKIE = 'trail_oauth_state';
 
 function sessionSecret() {
   return process.env.SESSION_SECRET || 'dev-only-session-secret';
@@ -61,9 +63,9 @@ export function ownerPasswordMatches(candidate) {
   return timingSafeEqual(digest(candidate ?? ''), digest(expected));
 }
 
-export function ownerCookie(req, value, maxAgeSeconds) {
+function cookie(req, name, value, maxAgeSeconds) {
   const parts = [
-    `${COOKIE_NAME}=${encodeURIComponent(value)}`,
+    `${name}=${encodeURIComponent(value)}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
@@ -71,4 +73,28 @@ export function ownerCookie(req, value, maxAgeSeconds) {
   ];
   if (req.secure) parts.push('Secure');
   return parts.join('; ');
+}
+
+export function ownerCookie(req, value, maxAgeSeconds) {
+  return cookie(req, COOKIE_NAME, value, maxAgeSeconds);
+}
+
+export function stateCookie(req, value, maxAgeSeconds) {
+  return cookie(req, OAUTH_STATE_COOKIE, value, maxAgeSeconds);
+}
+
+// Signed with the session key, so the OAuth state Google echoes back cannot be
+// forged by someone else who starts the flow against the same journal.
+export function signValue(value) {
+  const payload = String(value);
+  return `${payload}.${sign(payload)}`;
+}
+
+export function verifyValue(token) {
+  const [payload, signature] = String(token || '').split('.');
+  if (!payload || !signature) return null;
+  const expected = Buffer.from(sign(payload));
+  const provided = Buffer.from(signature);
+  if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) return null;
+  return payload;
 }
