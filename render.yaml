@@ -1,0 +1,18 @@
+# Render blueprint: creates the web service, its persistent disk and the two secrets.
+# Deploy it from Render's "New > Blueprint" screen pointed at this repository.
+services:
+  - type: web
+    name: trail-journal
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+    disk:
+      name: trail-journal-data
+      mountPath: /app/data
+      sizeGB: 1
