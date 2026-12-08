@@ -12,6 +12,9 @@ process.env.DATA_DIR = await mkdtemp(path.join(tmpdir(), 'trail-youtube-test-'))
 delete process.env.GOOGLE_CLIENT_ID;
 delete process.env.GOOGLE_CLIENT_SECRET;
 delete process.env.GOOGLE_REDIRECT_URI;
+// The sandbox exports these, and they change the redirect URI the flow derives.
+delete process.env.BASE44_PREVIEW_MODE;
+delete process.env.BASE44_PUBLIC_HOST_SUFFIX;
 
 const { createApp } = await import('../server/app.js');
 
@@ -121,6 +124,23 @@ describe('youtube channel link', () => {
 
     const status = await request('/api/youtube', { cookie });
     assert.equal(status.data.configured, true);
+  });
+
+  it('derives the public preview origin in the Base44 sandbox', async () => {
+    process.env.BASE44_PREVIEW_MODE = '1';
+    process.env.BASE44_PUBLIC_HOST_SUFFIX = 'sandbox-1.preview.test';
+
+    const cookie = await signIn();
+    const res = await request('/api/auth/google', { cookie });
+    const location = new URL(res.response.headers.get('location'));
+
+    assert.equal(
+      location.searchParams.get('redirect_uri'),
+      'https://3000-sandbox-1.preview.test/api/auth/google/callback',
+    );
+
+    delete process.env.BASE44_PREVIEW_MODE;
+    delete process.env.BASE44_PUBLIC_HOST_SUFFIX;
   });
 
   it('rejects a callback whose state does not match', async () => {

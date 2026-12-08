@@ -19,6 +19,15 @@ export function googleConfigured() {
 export function redirectUriFor(req) {
   const configured = String(process.env.GOOGLE_REDIRECT_URI || '').trim();
   if (configured) return configured;
+
+  // In the Base44 preview the request arrives on the sandbox's internal host, which
+  // Google cannot send the browser back to. The public preview origin is the address
+  // the owner actually reached the journal on, so that is the URI to register.
+  const previewSuffix = String(process.env.BASE44_PUBLIC_HOST_SUFFIX || '').trim();
+  if (process.env.BASE44_PREVIEW_MODE === '1' && previewSuffix) {
+    return `https://3000-${previewSuffix}/api/auth/google/callback`;
+  }
+
   return `${req.protocol}://${req.get('host')}/api/auth/google/callback`;
 }
 

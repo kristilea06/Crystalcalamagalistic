@@ -109,11 +109,30 @@ mounted at `/app/data` or the recordings vanish with the container.
   id, so the page embeds `loom.com/embed/<id>` or `youtube.com/embed/<id>` and stores no
   client-supplied URL. Link records carry `source: 'loom' | 'youtube'` and `video: {id, url}` with
   no `audio`, so `withAudioUrl` leaves them alone, `/audio` answers 404 and `removeBroadcast` has
-  no file to unlink. There is no Loom or Google OAuth integration — linking either account would
-  need a developer app and its credentials.
+  no file to unlink. There is no Loom OAuth integration — linking that account would need a
+  developer app and its credentials. YouTube does have one; see below.
 - Owner-only: `POST` and `DELETE /api/broadcasts`. Listing and playback are public.
 - The home page carries a link band to `/broadcasts` (`BroadcastBand.jsx`), and the header nav
   links it on every page.
+
+## YouTube channel link
+
+The owner can link their own YouTube channel so `/broadcasts` lists its uploads instead of
+pasting links one at a time. Everything runs server-side (`server/youtube.js`): the browser
+never sees the client secret or the refresh token.
+
+- Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the dashboard secrets. Without them
+  `GET /api/auth/google` answers 503 and the panel says so; the page still works.
+- Scope is `youtube.readonly`, with `access_type=offline` and `prompt=consent` so Google
+  returns a refresh token. Tokens and the channel live in `youtube.json` in the `app-data`
+  volume; unlinking deletes it and leaves posted broadcasts alone.
+- Redirect URI: `GOOGLE_REDIRECT_URI` if set, else derived per request. In the Base44 preview
+  the request arrives on the sandbox's internal host, so under `BASE44_PREVIEW_MODE=1` it is
+  derived from `BASE44_PUBLIC_HOST_SUFFIX` instead. The owner-only panel prints the exact URI
+  to register on the OAuth client; Google matches it byte for byte, and the preview suffix
+  changes whenever the sandbox is recreated.
+- The OAuth `state` is signed with the session key and compared against a cookie, and both
+  `/api/auth/google` and the callback sit behind `requireOwner`.
 
 ## Production / deploy
 

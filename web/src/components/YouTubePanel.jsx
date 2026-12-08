@@ -116,10 +116,18 @@ export default function YouTubePanel({ onPosted }) {
             ) : null}
 
             {status.state === 'ready' && status.configured && !status.connected ? (
-              <p className="youtube-panel__prose">
-                Connect the channel once and its latest uploads appear here, ready to post to the
-                archive without pasting links.
-              </p>
+              <>
+                <p className="youtube-panel__prose">
+                  Connect the channel once and its latest uploads appear here, ready to post to the
+                  archive without pasting links.
+                </p>
+                {status.redirectUri ? (
+                  <p className="youtube-panel__prose">
+                    Add this exact redirect URI to the OAuth client in the Google Cloud console:{' '}
+                    <code>{status.redirectUri}</code>
+                  </p>
+                ) : null}
+              </>
             ) : null}
 
             {connected ? (

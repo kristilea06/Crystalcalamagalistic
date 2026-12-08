@@ -468,6 +468,9 @@ export function createApp() {
       configured: googleConfigured(),
       connected: Boolean(tokens?.refreshToken),
       channel: tokens?.channel || null,
+      // The exact URI Google must have on the OAuth client, so the owner can copy it
+      // into the Cloud console instead of guessing what host they are on.
+      redirectUri: googleConfigured() ? redirectUriFor(req) : null,
     });
   });
 
