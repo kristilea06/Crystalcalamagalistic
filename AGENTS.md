@@ -19,8 +19,15 @@ onto its own public port would make it cross-site and drop the session.
   `package-lock.json` on startup (sha marker in `node_modules/.base44-lock`). The sandbox
   host has no Node, so regenerate the lockfile in a container:
   `docker run --rm -v "$PWD":/app -w /app node:22 npm install --package-lock-only`.
-- Hikes persist in the `app-data` volume as `/app/data/hikes.json`, seeded with three
-  example entries on first boot. Deleting the volume resets the journal (destructive).
+- Every persisted document goes through `server/blobs.js`: Cloudflare R2 when `R2_ACCOUNT_ID`,
+  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` are set, otherwise the data
+  directory (the `app-data` volume, `/app/data`). Hikes seed with three examples the first time
+  either backend is empty; deleting a local volume resets the journal (destructive).
+- `server/blobs.js` signs S3 requests with hand-rolled SigV4 over `fetch` — no SDK, in keeping
+  with the repo's no-extra-dependencies line. R2's region is `auto`; `R2_REGION` overrides it for
+  other S3 implementations. Object keys are prefixed by `R2_PREFIX` (default `journal`), so one
+  bucket can hold more than one journal. Dev and the tests deliberately run without R2, so they
+  never touch a real bucket.
 - Secrets (`OWNER_PASSWORD`, `SESSION_SECRET`) arrive at `/run/base44/app.env`, read after
   `.env.base44-defaults` so dashboard values win. Never restart/`up` for a secret change —
   the platform recreates the service. Placeholders in `.env.base44-defaults` only exist so
@@ -102,8 +109,10 @@ mounted at `/app/data` or the recordings vanish with the container.
   and `name` in the query string — no multipart parser and no extra dependency. `resolveAudioType`
   whitelists the mime type and falls back to the filename extension, because some browsers send
   `application/octet-stream` for a picked file.
-- `GET /api/broadcasts/:id/audio` uses `res.sendFile`, which gives Range support so listeners can
-  scrub. Deleting a broadcast removes its file too.
+- `GET /api/broadcasts/:id/audio` goes through `sendStoredAudio()` in `server/blobs.js`:
+  `res.sendFile` on the local backend, or a signed GET on the bucket with the browser's Range
+  header passed through, so listeners can scrub either way. Deleting a broadcast removes the
+  stored object too.
 - A broadcast is either an uploaded audio file or a Loom/YouTube link. `POST /api/broadcasts/link`
   takes JSON `{title, date, note, url}`, and `parseVideoLink()` keeps only the provider and video
   id, so the page embeds `loom.com/embed/<id>` or `youtube.com/embed/<id>` and stores no
@@ -144,8 +153,9 @@ is for deployment only.
 - `express.static` runs with `redirect: false` on purpose: `web/public/plan/` holds the plan photos,
   so a directory redirect would turn the `/plan` route into a 301 to `/plan/` before the app shell
   sees it.
-- The journal data lives at `/app/data`; a deploy without a volume mounted there loses every hike
-  on restart.
+- Without `R2_*` configured the journal data lives at `/app/data`, so a deploy needs a volume
+  mounted there or every hike is lost on restart. With R2 configured the machine holds nothing
+  and can be rebuilt at any time.
 - `docker-compose.tunnel.yml` publishes that image on a domain through Cloudflare Tunnel
   (`cloudflared` dials out, no inbound port). `scripts/cloudflare-tunnel.mjs` creates the tunnel,
   its ingress to `http://app:3000` and the proxied DNS record, and writes the connector token to

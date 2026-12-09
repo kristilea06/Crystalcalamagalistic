@@ -1,15 +1,15 @@
-import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { seedHikes } from './seed.js';
 import { defaultPlan } from './plan.js';
+import { deleteBlob, readBlob, writeBlob } from './blobs.js';
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
-const DATA_FILE = path.join(DATA_DIR, 'hikes.json');
-const PLAN_FILE = path.join(DATA_DIR, 'plan.json');
-const PLAN_NOTES_FILE = path.join(DATA_DIR, 'plan-notes.json');
-const BROADCASTS_FILE = path.join(DATA_DIR, 'broadcasts.json');
-const AUDIO_DIR = path.join(DATA_DIR, 'broadcasts');
-const YOUTUBE_FILE = path.join(DATA_DIR, 'youtube.json');
+// Names inside the store, not filesystem paths: blobs.js decides whether they are files
+// under DATA_DIR or objects in the R2 bucket.
+const DATA_FILE = 'hikes.json';
+const PLAN_FILE = 'plan.json';
+const PLAN_NOTES_FILE = 'plan-notes.json';
+const BROADCASTS_FILE = 'broadcasts.json';
+const YOUTUBE_FILE = 'youtube.json';
 
 let cache = null;
 let planCache = null;
@@ -17,15 +17,14 @@ let notesCache = null;
 let broadcastCache = null;
 let youtubeCache = null;
 
-async function ensureDir() {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+async function writeJson(name, payload) {
+  await writeBlob(name, Buffer.from(JSON.stringify(payload, null, 2)));
 }
 
-async function writeJson(file, payload) {
-  await ensureDir();
-  const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(payload, null, 2));
-  await fs.rename(tmp, file);
+async function readJson(name) {
+  const raw = await readBlob(name);
+  if (raw === null) return null;
+  return JSON.parse(raw.toString('utf8'));
 }
 
 async function persist(hikes) {
@@ -34,16 +33,13 @@ async function persist(hikes) {
 
 export async function listHikes() {
   if (cache) return cache;
-  await ensureDir();
-  try {
-    const raw = await fs.readFile(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    cache = Array.isArray(parsed?.hikes) ? parsed.hikes : [];
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+  const parsed = await readJson(DATA_FILE);
+  if (parsed === null) {
     cache = seedHikes();
     await persist(cache);
+    return cache;
   }
+  cache = Array.isArray(parsed?.hikes) ? parsed.hikes : [];
   return cache;
 }
 
@@ -83,16 +79,13 @@ export async function removeHike(id) {
 
 export async function readPlan() {
   if (planCache) return planCache;
-  await ensureDir();
-  try {
-    const raw = await fs.readFile(PLAN_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    planCache = parsed?.plan && typeof parsed.plan === 'object' ? parsed.plan : defaultPlan();
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+  const parsed = await readJson(PLAN_FILE);
+  if (parsed === null) {
     planCache = defaultPlan();
     await writeJson(PLAN_FILE, { plan: planCache });
+    return planCache;
   }
+  planCache = parsed?.plan && typeof parsed.plan === 'object' ? parsed.plan : defaultPlan();
   return planCache;
 }
 
@@ -106,16 +99,13 @@ export async function writePlan(plan) {
 
 export async function listPlanNotes() {
   if (notesCache) return notesCache;
-  await ensureDir();
-  try {
-    const raw = await fs.readFile(PLAN_NOTES_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    notesCache = Array.isArray(parsed?.notes) ? parsed.notes : [];
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+  const parsed = await readJson(PLAN_NOTES_FILE);
+  if (parsed === null) {
     notesCache = [];
     await writeJson(PLAN_NOTES_FILE, { notes: notesCache });
+    return notesCache;
   }
+  notesCache = Array.isArray(parsed?.notes) ? parsed.notes : [];
   return notesCache;
 }
 
@@ -138,28 +128,19 @@ export async function removePlanNote(id) {
 
 // --- broadcasts (audio) -----------------------------------------------------
 
-// Audio lives beside the JSON so a mounted /app/data volume keeps both together.
-export function audioPath(file) {
-  return path.join(AUDIO_DIR, path.basename(file));
-}
-
-export async function writeAudio(file, buffer) {
-  await fs.mkdir(AUDIO_DIR, { recursive: true });
-  await fs.writeFile(audioPath(file), buffer);
+export async function writeAudio(file, buffer, mime) {
+  await writeBlob(`broadcasts/${path.basename(file)}`, buffer, mime || 'application/octet-stream');
 }
 
 export async function listBroadcasts() {
   if (broadcastCache) return broadcastCache;
-  await ensureDir();
-  try {
-    const raw = await fs.readFile(BROADCASTS_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    broadcastCache = Array.isArray(parsed?.broadcasts) ? parsed.broadcasts : [];
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+  const parsed = await readJson(BROADCASTS_FILE);
+  if (parsed === null) {
     broadcastCache = [];
     await writeJson(BROADCASTS_FILE, { broadcasts: broadcastCache });
+    return broadcastCache;
   }
+  broadcastCache = Array.isArray(parsed?.broadcasts) ? parsed.broadcasts : [];
   return broadcastCache;
 }
 
@@ -178,19 +159,12 @@ export async function addBroadcast(broadcast) {
 
 // --- youtube channel link ---------------------------------------------------
 
-// The owner's Google tokens live in the data volume beside everything else, so the
-// link survives a restart but never reaches the client or the repository.
+// The owner's Google tokens live beside everything else, so the link survives a restart
+// but never reaches the client or the repository.
 export async function readYouTube() {
   if (youtubeCache) return youtubeCache;
-  await ensureDir();
-  try {
-    const raw = await fs.readFile(YOUTUBE_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    youtubeCache = parsed?.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : null;
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    youtubeCache = null;
-  }
+  const parsed = await readJson(YOUTUBE_FILE);
+  youtubeCache = parsed?.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : null;
   return youtubeCache;
 }
 
@@ -202,11 +176,7 @@ export async function writeYouTube(tokens) {
 
 export async function clearYouTube() {
   youtubeCache = null;
-  try {
-    await fs.unlink(YOUTUBE_FILE);
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
+  await deleteBlob(YOUTUBE_FILE);
 }
 
 export async function removeBroadcast(id) {
@@ -218,13 +188,9 @@ export async function removeBroadcast(id) {
   broadcastCache = next;
   await writeJson(BROADCASTS_FILE, { broadcasts: next });
 
-  // Loom broadcasts carry no file, so there is nothing to unlink.
+  // Loom broadcasts carry no file, so there is nothing to delete.
   if (found.audio?.file) {
-    try {
-      await fs.unlink(audioPath(found.audio.file));
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
+    await deleteBlob(`broadcasts/${path.basename(found.audio.file)}`);
   }
   return found;
 }

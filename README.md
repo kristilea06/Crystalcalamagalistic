@@ -42,12 +42,22 @@ The session cookie is signed with `SESSION_SECRET` (development fallback also in
 
 ## Data
 
-Hikes are stored as JSON in the `app-data` volume (`/app/data/hikes.json`) and seeded with
-three example entries the first time the app starts.
+Everything the journal must not lose goes through `server/blobs.js`, which has two backends:
 
-Broadcasts (`/broadcasts`) are audio recordings the owner posts for anyone to listen to: the
-metadata lives in `/app/data/broadcasts.json` and the audio files in `/app/data/broadcasts/`, so
-a deploy must mount the same volume or the recordings are lost on restart.
+- **Cloudflare R2** when `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and
+  `R2_BUCKET` are set. The bucket holds `journal/hikes.json`, `journal/plan.json`,
+  `journal/plan-notes.json`, `journal/broadcasts.json`, `journal/broadcasts/<id>.<ext>` and
+  `journal/youtube.json` (the owner's Google tokens). Nothing is written to the machine, so it
+  can be rebuilt at any time. Recordings are streamed from the bucket with the browser's Range
+  header passed through, so scrubbing still works.
+- **The data directory** (`/app/data`, the `app-data` volume) when those are not set — what the
+  dev stack and the tests use.
+
+Hikes are seeded with three example entries the first time either backend is empty, and the
+field book and its notes seed themselves the same way. The R2 keys are ordinary S3 credentials
+for one bucket: create them under R2 → Manage API Tokens with object read/write on that bucket
+only. The request signing is hand-rolled SigV4 in `server/blobs.js` (no SDK); R2's region is
+`auto` unless `R2_REGION` says otherwise.
 
 ## Putting it on a public link
 
@@ -76,7 +86,8 @@ needs no public IP. `docker-compose.tunnel.yml` is that stack: the production im
 connector, sharing the `trail-data` volume.
 
 1. On the machine, copy `.env.tunnel.example` to `.env.tunnel` and fill in the same
-   `OWNER_PASSWORD`, `SESSION_SECRET` and Google credentials the journal uses elsewhere.
+   `OWNER_PASSWORD`, `SESSION_SECRET` and Google credentials the journal uses elsewhere, plus
+   the `R2_*` values for the bucket that holds the data (see [Data](#data)).
 2. Create the tunnel and its DNS record once, from that machine:
 
    ```bash
@@ -93,8 +104,9 @@ connector, sharing the `trail-data` volume.
    `https://trail.example.com/api/auth/google/callback` to the Google OAuth client so the
    YouTube link can come back from Google.
 
-Both `.env.tunnel` and `.env.cloudflare` are gitignored; keep them on the machine. The data
-still lives in the `trail-data` volume (`/app/data`), so back that volume up. `express` already
+Both `.env.tunnel` and `.env.cloudflare` are gitignored; keep them on the machine. With the
+`R2_*` values set the volume holds nothing and the journal survives the machine being rebuilt;
+without them the data is in the `trail-data` volume, so back that volume up. `express` already
 trusts one proxy hop (`app.set('trust proxy', 1)`), which is what keeps the owner cookie
 `Secure` and the OAuth redirect URI `https` behind the tunnel.
 

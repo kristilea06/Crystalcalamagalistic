@@ -31,7 +31,6 @@ import {
   addBroadcast,
   addHike,
   addPlanNote,
-  audioPath,
   clearYouTube,
   getBroadcast,
   getHike,
@@ -48,6 +47,7 @@ import {
   writePlan,
   writeYouTube,
 } from './store.js';
+import { sendStoredAudio } from './blobs.js';
 
 // --- owner-only enforcement -------------------------------------------------
 
@@ -424,7 +424,7 @@ export function createApp() {
 
     const id = `b_${randomUUID()}`;
     const file = `${id}.${type.ext}`;
-    await writeAudio(file, req.body);
+    await writeAudio(file, req.body, type.mime);
 
     const broadcast = {
       id,
@@ -436,19 +436,14 @@ export function createApp() {
     res.status(201).json({ broadcast: withAudioUrl(broadcast) });
   });
 
-  // sendFile handles Range requests, so listeners can scrub through a recording.
+  // Range requests are passed through, so listeners can scrub through a recording.
   app.get('/api/broadcasts/:id/audio', async (req, res) => {
     const broadcast = await getBroadcast(req.params.id);
     if (!broadcast?.audio) {
       res.status(404).json({ error: 'That broadcast has no recording.' });
       return;
     }
-    res.type(broadcast.audio.mime);
-    res.sendFile(audioPath(broadcast.audio.file), (error) => {
-      if (error && !res.headersSent) {
-        res.status(404).json({ error: 'That recording is missing from the archive.' });
-      }
-    });
+    await sendStoredAudio(req, res, broadcast.audio.file, broadcast.audio.mime);
   });
 
   app.delete('/api/broadcasts/:id', requireOwner, async (req, res) => {

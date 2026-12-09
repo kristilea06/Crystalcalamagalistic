@@ -16,7 +16,8 @@ services:
     env_file:
       - .env.tunnel
     volumes:
-      # Hikes, the field book and the broadcast recordings all live here.
+      # With R2 configured in .env.tunnel nothing is persisted here — it is only the
+      # data directory for a stack that runs without a bucket.
       - trail-data:/app/data
     healthcheck:
       test:
