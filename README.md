@@ -42,12 +42,22 @@ The session cookie is signed with `SESSION_SECRET` (development fallback also in
 
 ## Data
 
-Hikes are stored as JSON in the `app-data` volume (`/app/data/hikes.json`) and seeded with
-three example entries the first time the app starts.
+Everything the journal must not lose goes through `server/blobs.js`, which has two backends:
 
-Broadcasts (`/broadcasts`) are audio recordings the owner posts for anyone to listen to: the
-metadata lives in `/app/data/broadcasts.json` and the audio files in `/app/data/broadcasts/`, so
-a deploy must mount the same volume or the recordings are lost on restart.
+- **Cloudflare R2** when `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and
+  `R2_BUCKET` are set. The bucket holds `journal/hikes.json`, `journal/plan.json`,
+  `journal/plan-notes.json`, `journal/broadcasts.json`, `journal/broadcasts/<id>.<ext>` and
+  `journal/youtube.json` (the owner's Google tokens). Nothing is written to the machine, so it
+  can be rebuilt at any time. Recordings are streamed from the bucket with the browser's Range
+  header passed through, so scrubbing still works.
+- **The data directory** (`/app/data`, the `app-data` volume) when those are not set — what the
+  dev stack and the tests use.
+
+Hikes are seeded with three example entries the first time either backend is empty, and the
+field book and its notes seed themselves the same way. The R2 keys are ordinary S3 credentials
+for one bucket: create them under R2 → Manage API Tokens with object read/write on that bucket
+only. The request signing is hand-rolled SigV4 in `server/blobs.js` (no SDK); R2's region is
+`auto` unless `R2_REGION` says otherwise.
 
 ## Putting it on a public link
 
@@ -67,6 +77,41 @@ web service, the `/app/data` disk and both secrets (it asks for `OWNER_PASSWORD`
 no persistent storage and every posted hike disappears on restart. Any other Docker host works
 the same way: build `Dockerfile`, expose the port, mount a volume at `/app/data`, set
 `OWNER_PASSWORD` and `SESSION_SECRET`.
+
+### Your own domain, no open ports (Cloudflare Tunnel)
+
+`cloudflared` runs next to the app on the same machine and dials out to Cloudflare, which
+serves the journal on your domain over HTTPS. Nothing is exposed on the host's network and it
+needs no public IP. `docker-compose.tunnel.yml` is that stack: the production image plus the
+connector, sharing the `trail-data` volume.
+
+1. On the machine, copy `.env.tunnel.example` to `.env.tunnel` and fill in the same
+   `OWNER_PASSWORD`, `SESSION_SECRET` and Google credentials the journal uses elsewhere, plus
+   the `R2_*` values for the bucket that holds the data (see [Data](#data)).
+2. Create the tunnel and its DNS record once, from that machine:
+
+   ```bash
+   CLOUDFLARE_API_TOKEN='…' CLOUDFLARE_ACCOUNT_ID='…' \
+     node scripts/cloudflare-tunnel.mjs trail.example.com
+   ```
+
+   The script creates (or reuses) a tunnel named `trail-journal`, routes that hostname to
+   `http://app:3000`, adds the proxied `CNAME` in the zone that covers the name, and writes
+   the connector token to `.env.cloudflare` — it is never printed. The API token needs
+   *Account → Cloudflare Tunnel → Edit* plus, on the zone, *DNS → Edit* and *Zone → Read*.
+3. Start the stack: `docker compose -f docker-compose.tunnel.yml up -d --build`.
+4. Open `https://trail.example.com`, then add
+   `https://trail.example.com/api/auth/google/callback` to the Google OAuth client so the
+   YouTube link can come back from Google.
+
+Both `.env.tunnel` and `.env.cloudflare` are gitignored; keep them on the machine. With the
+`R2_*` values set the volume holds nothing and the journal survives the machine being rebuilt;
+without them the data is in the `trail-data` volume, so back that volume up. `express` already
+trusts one proxy hop (`app.set('trust proxy', 1)`), which is what keeps the owner cookie
+`Secure` and the OAuth redirect URI `https` behind the tunnel.
+
+To create the tunnel in the dashboard instead, add a public hostname for `app:3000`, put its
+connector token in `.env.cloudflare` as `TUNNEL_TOKEN=…`, and skip step 2.
 
 Once it is live, the home page and `/plan` are readable by anyone with the link; only the owner
 password can post.

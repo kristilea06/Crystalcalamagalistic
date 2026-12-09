@@ -19,8 +19,15 @@ onto its own public port would make it cross-site and drop the session.
   `package-lock.json` on startup (sha marker in `node_modules/.base44-lock`). The sandbox
   host has no Node, so regenerate the lockfile in a container:
   `docker run --rm -v "$PWD":/app -w /app node:22 npm install --package-lock-only`.
-- Hikes persist in the `app-data` volume as `/app/data/hikes.json`, seeded with three
-  example entries on first boot. Deleting the volume resets the journal (destructive).
+- Every persisted document goes through `server/blobs.js`: Cloudflare R2 when `R2_ACCOUNT_ID`,
+  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` are set, otherwise the data
+  directory (the `app-data` volume, `/app/data`). Hikes seed with three examples the first time
+  either backend is empty; deleting a local volume resets the journal (destructive).
+- `server/blobs.js` signs S3 requests with hand-rolled SigV4 over `fetch` — no SDK, in keeping
+  with the repo's no-extra-dependencies line. R2's region is `auto`; `R2_REGION` overrides it for
+  other S3 implementations. Object keys are prefixed by `R2_PREFIX` (default `journal`), so one
+  bucket can hold more than one journal. Dev and the tests deliberately run without R2, so they
+  never touch a real bucket.
 - Secrets (`OWNER_PASSWORD`, `SESSION_SECRET`) arrive at `/run/base44/app.env`, read after
   `.env.base44-defaults` so dashboard values win. Never restart/`up` for a secret change —
   the platform recreates the service. Placeholders in `.env.base44-defaults` only exist so
@@ -102,18 +109,39 @@ mounted at `/app/data` or the recordings vanish with the container.
   and `name` in the query string — no multipart parser and no extra dependency. `resolveAudioType`
   whitelists the mime type and falls back to the filename extension, because some browsers send
   `application/octet-stream` for a picked file.
-- `GET /api/broadcasts/:id/audio` uses `res.sendFile`, which gives Range support so listeners can
-  scrub. Deleting a broadcast removes its file too.
+- `GET /api/broadcasts/:id/audio` goes through `sendStoredAudio()` in `server/blobs.js`:
+  `res.sendFile` on the local backend, or a signed GET on the bucket with the browser's Range
+  header passed through, so listeners can scrub either way. Deleting a broadcast removes the
+  stored object too.
 - A broadcast is either an uploaded audio file or a Loom/YouTube link. `POST /api/broadcasts/link`
   takes JSON `{title, date, note, url}`, and `parseVideoLink()` keeps only the provider and video
   id, so the page embeds `loom.com/embed/<id>` or `youtube.com/embed/<id>` and stores no
   client-supplied URL. Link records carry `source: 'loom' | 'youtube'` and `video: {id, url}` with
   no `audio`, so `withAudioUrl` leaves them alone, `/audio` answers 404 and `removeBroadcast` has
-  no file to unlink. There is no Loom or Google OAuth integration — linking either account would
-  need a developer app and its credentials.
+  no file to unlink. There is no Loom OAuth integration — linking that account would need a
+  developer app and its credentials. YouTube does have one; see below.
 - Owner-only: `POST` and `DELETE /api/broadcasts`. Listing and playback are public.
 - The home page carries a link band to `/broadcasts` (`BroadcastBand.jsx`), and the header nav
   links it on every page.
+
+## YouTube channel link
+
+The owner can link their own YouTube channel so `/broadcasts` lists its uploads instead of
+pasting links one at a time. Everything runs server-side (`server/youtube.js`): the browser
+never sees the client secret or the refresh token.
+
+- Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the dashboard secrets. Without them
+  `GET /api/auth/google` answers 503 and the panel says so; the page still works.
+- Scope is `youtube.readonly`, with `access_type=offline` and `prompt=consent` so Google
+  returns a refresh token. Tokens and the channel live in `youtube.json` in the `app-data`
+  volume; unlinking deletes it and leaves posted broadcasts alone.
+- Redirect URI: `GOOGLE_REDIRECT_URI` if set, else derived per request. In the Base44 preview
+  the request arrives on the sandbox's internal host, so under `BASE44_PREVIEW_MODE=1` it is
+  derived from `BASE44_PUBLIC_HOST_SUFFIX` instead. The owner-only panel prints the exact URI
+  to register on the OAuth client; Google matches it byte for byte, and the preview suffix
+  changes whenever the sandbox is recreated.
+- The OAuth `state` is signed with the session key and compared against a cookie, and both
+  `/api/auth/google` and the callback sit behind `requireOwner`.
 
 ## Production / deploy
 
@@ -125,8 +153,15 @@ is for deployment only.
 - `express.static` runs with `redirect: false` on purpose: `web/public/plan/` holds the plan photos,
   so a directory redirect would turn the `/plan` route into a 301 to `/plan/` before the app shell
   sees it.
-- The journal data lives at `/app/data`; a deploy without a volume mounted there loses every hike
-  on restart.
+- Without `R2_*` configured the journal data lives at `/app/data`, so a deploy needs a volume
+  mounted there or every hike is lost on restart. With R2 configured the machine holds nothing
+  and can be rebuilt at any time.
+- `docker-compose.tunnel.yml` publishes that image on a domain through Cloudflare Tunnel
+  (`cloudflared` dials out, no inbound port). `scripts/cloudflare-tunnel.mjs` creates the tunnel,
+  its ingress to `http://app:3000` and the proxied DNS record, and writes the connector token to
+  the gitignored `.env.cloudflare`. It must run on the deploy machine — the token is never
+  printed. `trust proxy` is already `1`, which the `Secure` cookie and the derived OAuth
+  redirect URI depend on behind the tunnel.
 
 ## Tests
 

@@ -64,4 +64,9 @@ export const api = {
   createLinkBroadcast: ({ title, date, note, url }) =>
     request('/api/broadcasts/link', { method: 'POST', body: { title, date, note, url } }),
   deleteBroadcast: (id) => request(`/api/broadcasts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  youtubeStatus: () => request('/api/youtube'),
+  youtubeVideos: () => request('/api/youtube/videos'),
+  addYouTubeBroadcast: ({ videoId, note }) =>
+    request('/api/youtube/broadcasts', { method: 'POST', body: { videoId, note } }),
+  disconnectYouTube: () => request('/api/youtube', { method: 'DELETE' }),
 };

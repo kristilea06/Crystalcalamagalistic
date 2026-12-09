@@ -1,35 +1,53 @@
 import express from 'express';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
   COOKIE_NAME,
+  OAUTH_STATE_COOKIE,
   SESSION_MAX_AGE_S,
   createSessionToken,
   isOwnerRequest,
   ownerCookie,
   ownerPasswordConfigured,
   ownerPasswordMatches,
+  readCookie,
+  signValue,
+  stateCookie,
+  verifyValue,
 } from './auth.js';
 import { parseGpx } from './gpx.js';
 import { parsePlan } from './plan.js';
 import { MAX_AUDIO_BYTES, parseBroadcast, parseVideoLink, resolveAudioType } from './broadcasts.js';
 import {
+  buildAuthUrl,
+  exchangeCode,
+  fetchChannel,
+  fetchUploads,
+  fetchVideo,
+  googleConfigured,
+  redirectUriFor,
+  refreshAccess,
+} from './youtube.js';
+import {
   addBroadcast,
   addHike,
   addPlanNote,
-  audioPath,
+  clearYouTube,
   getBroadcast,
   getHike,
   listBroadcasts,
   listHikes,
   listPlanNotes,
   readPlan,
+  readYouTube,
   removeBroadcast,
   removeHike,
   removePlanNote,
   replaceHike,
   writeAudio,
   writePlan,
+  writeYouTube,
 } from './store.js';
+import { sendStoredAudio } from './blobs.js';
 
 // --- owner-only enforcement -------------------------------------------------
 
@@ -132,6 +150,23 @@ function parseHike(body) {
       ...(route ? { route } : {}),
     },
   };
+}
+
+// --- youtube channel link ---------------------------------------------------
+
+// Access tokens last about an hour; the refresh token in the data volume mints new
+// ones, so the owner links their channel once rather than after every restart.
+async function youtubeAccessToken() {
+  const tokens = await readYouTube();
+  if (!tokens?.refreshToken) return null;
+
+  const fresh =
+    tokens.accessToken && tokens.expiresAt && Date.parse(tokens.expiresAt) - 60_000 > Date.now();
+  if (fresh) return tokens.accessToken;
+
+  const refreshed = await refreshAccess(tokens.refreshToken);
+  await writeYouTube({ ...tokens, ...refreshed });
+  return refreshed.accessToken;
 }
 
 // --- app --------------------------------------------------------------------
@@ -389,7 +424,7 @@ export function createApp() {
 
     const id = `b_${randomUUID()}`;
     const file = `${id}.${type.ext}`;
-    await writeAudio(file, req.body);
+    await writeAudio(file, req.body, type.mime);
 
     const broadcast = {
       id,
@@ -401,19 +436,14 @@ export function createApp() {
     res.status(201).json({ broadcast: withAudioUrl(broadcast) });
   });
 
-  // sendFile handles Range requests, so listeners can scrub through a recording.
+  // Range requests are passed through, so listeners can scrub through a recording.
   app.get('/api/broadcasts/:id/audio', async (req, res) => {
     const broadcast = await getBroadcast(req.params.id);
     if (!broadcast?.audio) {
       res.status(404).json({ error: 'That broadcast has no recording.' });
       return;
     }
-    res.type(broadcast.audio.mime);
-    res.sendFile(audioPath(broadcast.audio.file), (error) => {
-      if (error && !res.headersSent) {
-        res.status(404).json({ error: 'That recording is missing from the archive.' });
-      }
-    });
+    await sendStoredAudio(req, res, broadcast.audio.file, broadcast.audio.mime);
   });
 
   app.delete('/api/broadcasts/:id', requireOwner, async (req, res) => {
@@ -422,6 +452,142 @@ export function createApp() {
       res.status(404).json({ error: 'That broadcast is not posted.' });
       return;
     }
+    res.json({ ok: true });
+  });
+
+  // --- youtube channel (the owner links their own account) -------------------
+
+  app.get('/api/youtube', requireOwner, async (req, res) => {
+    const tokens = await readYouTube();
+    res.json({
+      configured: googleConfigured(),
+      connected: Boolean(tokens?.refreshToken),
+      channel: tokens?.channel || null,
+      // The exact URI Google must have on the OAuth client, so the owner can copy it
+      // into the Cloud console instead of guessing what host they are on.
+      redirectUri: googleConfigured() ? redirectUriFor(req) : null,
+    });
+  });
+
+  // A full page navigation: the owner leaves for Google's consent screen.
+  app.get('/api/auth/google', requireOwner, (req, res) => {
+    if (!googleConfigured()) {
+      res.status(503).json({ error: 'Google sign-in is not configured for this journal yet.' });
+      return;
+    }
+    const state = signValue(randomBytes(18).toString('base64url'));
+    res.setHeader('Set-Cookie', stateCookie(req, state, 600));
+    res.redirect(buildAuthUrl({ redirectUri: redirectUriFor(req), state }));
+  });
+
+  app.get('/api/auth/google/callback', requireOwner, async (req, res) => {
+    const fail = (reason) => {
+      res.setHeader('Set-Cookie', stateCookie(req, '', 0));
+      res.redirect(`/broadcasts?youtube=${reason}`);
+    };
+
+    // The signed state cookie must match the one Google echoed back, otherwise this
+    // callback is a stranger's link and no tokens are stored.
+    const expected = verifyValue(readCookie(req.headers.cookie, OAUTH_STATE_COOKIE));
+    if (!expected || expected !== String(req.query.state || '')) {
+      fail('error');
+      return;
+    }
+    if (req.query.error) {
+      fail('denied');
+      return;
+    }
+
+    const code = String(req.query.code || '');
+    if (!code) {
+      fail('error');
+      return;
+    }
+
+    try {
+      const exchanged = await exchangeCode({ code, redirectUri: redirectUriFor(req) });
+      if (!exchanged.refreshToken) {
+        fail('error');
+        return;
+      }
+      const channel = await fetchChannel(exchanged.accessToken);
+      if (!channel) {
+        fail('nochannel');
+        return;
+      }
+      await writeYouTube({ ...exchanged, channel, connectedAt: new Date().toISOString() });
+      res.setHeader('Set-Cookie', stateCookie(req, '', 0));
+      res.redirect('/broadcasts?youtube=connected');
+    } catch (error) {
+      console.error('Linking the YouTube channel failed:', error.message);
+      fail('error');
+    }
+  });
+
+  app.get('/api/youtube/videos', requireOwner, async (req, res) => {
+    try {
+      const tokens = await readYouTube();
+      const accessToken = await youtubeAccessToken();
+      if (!accessToken) {
+        res.status(409).json({ error: 'Connect a YouTube channel first.' });
+        return;
+      }
+      const videos = tokens.channel?.uploads ? await fetchUploads(accessToken, tokens.channel.uploads) : [];
+      res.json({ videos });
+    } catch (error) {
+      console.error('Listing the channel videos failed:', error.message);
+      res.status(502).json({ error: 'YouTube did not answer. Try again in a minute.' });
+    }
+  });
+
+  // Posting a channel video reuses the broadcast archive; the title and date come from
+  // YouTube, so a client cannot relabel a video it does not own.
+  app.post('/api/youtube/broadcasts', requireOwner, async (req, res) => {
+    const videoId = String(req.body?.videoId ?? '').trim();
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
+      res.status(400).json({ error: 'Pick a video from the linked channel.' });
+      return;
+    }
+
+    const note = String(req.body?.note ?? '').trim();
+    if (note.length > 600) {
+      res.status(400).json({ error: 'Keep the note under 600 characters.' });
+      return;
+    }
+
+    try {
+      const tokens = await readYouTube();
+      const accessToken = await youtubeAccessToken();
+      if (!accessToken) {
+        res.status(409).json({ error: 'Connect a YouTube channel first.' });
+        return;
+      }
+
+      const video = await fetchVideo(accessToken, videoId);
+      if (!video || (tokens.channel?.id && video.channelId !== tokens.channel.id)) {
+        res.status(404).json({ error: 'That video is not on the linked channel.' });
+        return;
+      }
+
+      const broadcast = {
+        id: `b_${randomUUID()}`,
+        title: video.title,
+        date: (video.publishedAt || new Date().toISOString()).slice(0, 10),
+        note,
+        source: 'youtube',
+        video: { id: video.id, url: `https://www.youtube.com/watch?v=${video.id}` },
+        createdAt: new Date().toISOString(),
+      };
+      await addBroadcast(broadcast);
+      res.status(201).json({ broadcast });
+    } catch (error) {
+      console.error('Posting the channel video failed:', error.message);
+      res.status(502).json({ error: 'YouTube did not answer. Try again in a minute.' });
+    }
+  });
+
+  app.delete('/api/youtube', requireOwner, async (req, res) => {
+    await clearYouTube();
     res.json({ ok: true });
   });
 
