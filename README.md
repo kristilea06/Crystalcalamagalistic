@@ -68,6 +68,39 @@ no persistent storage and every posted hike disappears on restart. Any other Doc
 the same way: build `Dockerfile`, expose the port, mount a volume at `/app/data`, set
 `OWNER_PASSWORD` and `SESSION_SECRET`.
 
+### Your own domain, no open ports (Cloudflare Tunnel)
+
+`cloudflared` runs next to the app on the same machine and dials out to Cloudflare, which
+serves the journal on your domain over HTTPS. Nothing is exposed on the host's network and it
+needs no public IP. `docker-compose.tunnel.yml` is that stack: the production image plus the
+connector, sharing the `trail-data` volume.
+
+1. On the machine, copy `.env.tunnel.example` to `.env.tunnel` and fill in the same
+   `OWNER_PASSWORD`, `SESSION_SECRET` and Google credentials the journal uses elsewhere.
+2. Create the tunnel and its DNS record once, from that machine:
+
+   ```bash
+   CLOUDFLARE_API_TOKEN='…' CLOUDFLARE_ACCOUNT_ID='…' \
+     node scripts/cloudflare-tunnel.mjs trail.example.com
+   ```
+
+   The script creates (or reuses) a tunnel named `trail-journal`, routes that hostname to
+   `http://app:3000`, adds the proxied `CNAME` in the zone that covers the name, and writes
+   the connector token to `.env.cloudflare` — it is never printed. The API token needs
+   *Account → Cloudflare Tunnel → Edit* plus, on the zone, *DNS → Edit* and *Zone → Read*.
+3. Start the stack: `docker compose -f docker-compose.tunnel.yml up -d --build`.
+4. Open `https://trail.example.com`, then add
+   `https://trail.example.com/api/auth/google/callback` to the Google OAuth client so the
+   YouTube link can come back from Google.
+
+Both `.env.tunnel` and `.env.cloudflare` are gitignored; keep them on the machine. The data
+still lives in the `trail-data` volume (`/app/data`), so back that volume up. `express` already
+trusts one proxy hop (`app.set('trust proxy', 1)`), which is what keeps the owner cookie
+`Secure` and the OAuth redirect URI `https` behind the tunnel.
+
+To create the tunnel in the dashboard instead, add a public hostname for `app:3000`, put its
+connector token in `.env.cloudflare` as `TUNNEL_TOKEN=…`, and skip step 2.
+
 Once it is live, the home page and `/plan` are readable by anyone with the link; only the owner
 password can post.
 

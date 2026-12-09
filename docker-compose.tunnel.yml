@@ -1,0 +1,44 @@
+# Publishes the journal on your own domain through a Cloudflare Tunnel: the production
+# image runs on this machine and cloudflared dials out to Cloudflare, so no inbound port
+# is opened and the host needs no public IP.
+#
+#   docker compose -f docker-compose.tunnel.yml up -d --build
+#
+# .env.tunnel holds the app's secrets, .env.cloudflare the connector token that
+# scripts/cloudflare-tunnel.mjs writes. Both stay on the machine and out of git.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env.tunnel
+    volumes:
+      # Hikes, the field book and the broadcast recordings all live here.
+      - trail-data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    # TUNNEL_TOKEN comes from .env.cloudflare; cloudflared reads it from the environment.
+    command: tunnel --no-autoupdate run
+    env_file:
+      - .env.cloudflare
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  trail-data:

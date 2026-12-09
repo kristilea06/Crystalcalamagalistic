@@ -146,6 +146,12 @@ is for deployment only.
   sees it.
 - The journal data lives at `/app/data`; a deploy without a volume mounted there loses every hike
   on restart.
+- `docker-compose.tunnel.yml` publishes that image on a domain through Cloudflare Tunnel
+  (`cloudflared` dials out, no inbound port). `scripts/cloudflare-tunnel.mjs` creates the tunnel,
+  its ingress to `http://app:3000` and the proxied DNS record, and writes the connector token to
+  the gitignored `.env.cloudflare`. It must run on the deploy machine — the token is never
+  printed. `trust proxy` is already `1`, which the `Secure` cookie and the derived OAuth
+  redirect URI depend on behind the tunnel.
 
 ## Tests
 
