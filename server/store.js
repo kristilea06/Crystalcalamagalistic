@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { seedHikes } from './seed.js';
 import { defaultPlan } from './plan.js';
@@ -21,7 +22,10 @@ async function ensureDir() {
 
 async function writeJson(file, payload) {
   await ensureDir();
-  const tmp = `${file}.${process.pid}.tmp`;
+  // Unique per write: two concurrent writes in one process (e.g. parallel
+  // first requests both seeding) must not share a temp path, or one rename
+  // wins and the other fails with ENOENT.
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(payload, null, 2));
   await fs.rename(tmp, file);
 }
