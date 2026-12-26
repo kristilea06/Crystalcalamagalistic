@@ -12,6 +12,7 @@ import 'widgets/mesh_network_panel.dart';
 
 enum _HouseholdSort { name, count }
 enum _ResonantSort { name, valueDesc }
+enum _MemberGrouping { mesh, context }
 
 class DashboardHome extends StatefulWidget {
   final String ownerName;
@@ -87,6 +88,7 @@ class _DashboardHomeState extends State<DashboardHome> {
   String _logFilter = '';
   bool _logSortNewest = true;
   _ResonantSort _resonantSort = _ResonantSort.name;
+  _MemberGrouping _memberGrouping = _MemberGrouping.mesh;
   String _globalQuery = '';
 
   @override
@@ -98,6 +100,70 @@ class _DashboardHomeState extends State<DashboardHome> {
   void _addLog(String message) {
     _activityLogs.insert(
         0, "[${DateTime.now().toLocal().toString().split('.').first}] $message");
+  }
+
+  /// Prompts for a name and context group, then adds a household member.
+  Future<void> _addHouseholdMember() async {
+    final nameController = TextEditingController();
+    String groupName = _householdGroups.first.name;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          title: const Text('New Household Member'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Member name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: groupName,
+                decoration: const InputDecoration(
+                  labelText: 'Context group',
+                  border: OutlineInputBorder(),
+                ),
+                items: _householdGroups
+                    .map((g) =>
+                        DropdownMenuItem(value: g.name, child: Text(g.name)))
+                    .toList(),
+                onChanged: (v) =>
+                    setDialogState(() => groupName = v ?? groupName),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blueAccent,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final name = nameController.text.trim();
+    nameController.dispose();
+    if (confirmed != true || !mounted || name.isEmpty) return;
+    final group = _householdGroups.firstWhere((g) => g.name == groupName);
+    if (group.members.any((m) => m.toLowerCase() == name.toLowerCase())) {
+      return;
+    }
+    setState(() => group.members.add(name));
   }
 
   void _toggleEngine() {
@@ -405,18 +471,37 @@ class _DashboardHomeState extends State<DashboardHome> {
             Wrap(
               spacing: 8.0,
               runSpacing: 8.0,
-              children: _filteredMembers.map((e) {
-                final networks = _meshRegistry.networksOf(e.value);
-                return Chip(
-                  label: Text(networks.isEmpty
-                      ? e.value
-                      : '${e.value} · ${networks.join(', ')}'),
-                  backgroundColor: e.key.color.withOpacity(0.25),
-                  side: BorderSide(color: e.key.color.withOpacity(0.6)),
-                  labelStyle: const TextStyle(color: Colors.white),
-                );
-              }).toList(),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _addHouseholdMember,
+                  icon: const Icon(Icons.person_add_alt_1, size: 16),
+                  label: const Text('New Member'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.blueAccent,
+                    side: const BorderSide(color: Colors.blueAccent),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                ChoiceChip(
+                  label: const Text('Mesh', style: TextStyle(fontSize: 12)),
+                  selected: _memberGrouping == _MemberGrouping.mesh,
+                  onSelected: (_) => setState(
+                      () => _memberGrouping = _MemberGrouping.mesh),
+                ),
+                ChoiceChip(
+                  label: const Text('Context', style: TextStyle(fontSize: 12)),
+                  selected: _memberGrouping == _MemberGrouping.context,
+                  onSelected: (_) => setState(
+                      () => _memberGrouping = _MemberGrouping.context),
+                ),
+              ],
             ),
+            const SizedBox(height: 4),
+            if (_memberGrouping == _MemberGrouping.context)
+              _buildContextChips()
+            else
+              _buildMeshGroups(),
             if (_filteredMembers.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
@@ -428,6 +513,81 @@ class _DashboardHomeState extends State<DashboardHome> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _memberChip(HouseholdGroup group, String member, {String? suffix}) {
+    return Chip(
+      label: Text(suffix == null ? member : '$member · $suffix'),
+      backgroundColor: group.color.withOpacity(0.25),
+      side: BorderSide(color: group.color.withOpacity(0.6)),
+      labelStyle: const TextStyle(color: Colors.white),
+    );
+  }
+
+  Widget _buildContextChips() {
+    return Wrap(
+      spacing: 8.0,
+      runSpacing: 8.0,
+      children: _filteredMembers.map((e) {
+        final networks = _meshRegistry.networksOf(e.value);
+        return _memberChip(e.key, e.value,
+            suffix: networks.isEmpty ? null : networks.join(', '));
+      }).toList(),
+    );
+  }
+
+  Widget _meshSectionHeader(String name, int count, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 6),
+      child: Row(
+        children: [
+          Icon(Icons.hub, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text('$name ($count)',
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.bold, color: color)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMeshGroups() {
+    final byNetwork = <String, List<MapEntry<HouseholdGroup, String>>>{};
+    final unassigned = <MapEntry<HouseholdGroup, String>>[];
+    for (final e in _filteredMembers) {
+      final nets = _meshRegistry.networksOf(e.value);
+      if (nets.isEmpty) {
+        unassigned.add(e);
+      } else {
+        for (final n in nets) {
+          byNetwork.putIfAbsent(n, () => []).add(e);
+        }
+      }
+    }
+    final sections = <Widget>[];
+    for (final network in _meshRegistry.networks) {
+      final members = byNetwork[network.name];
+      if (members == null || members.isEmpty) continue;
+      sections.add(
+          _meshSectionHeader(network.name, members.length, Colors.blueAccent));
+      sections.add(Wrap(
+        spacing: 8.0,
+        runSpacing: 8.0,
+        children: members.map((e) => _memberChip(e.key, e.value)).toList(),
+      ));
+    }
+    if (unassigned.isNotEmpty) {
+      sections.add(_meshSectionHeader('No mesh', unassigned.length, Colors.grey));
+      sections.add(Wrap(
+        spacing: 8.0,
+        runSpacing: 8.0,
+        children: unassigned.map((e) => _memberChip(e.key, e.value)).toList(),
+      ));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: sections,
     );
   }
 
