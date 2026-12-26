@@ -17,6 +17,23 @@ class MeshNetworkRegistry {
 
   bool get isEmpty => _networks.isEmpty;
 
+  List<Map<String, dynamic>> toJson() =>
+      _networks.map((n) => {'name': n.name, 'members': n.members}).toList();
+
+  void loadJson(List<dynamic> json) {
+    _networks.clear();
+    for (final item in json) {
+      if (item is Map) {
+        final name = item['name'] as String? ?? '';
+        if (name.isEmpty) continue;
+        _networks.add(MeshNetwork(
+          name: name,
+          members: List<String>.from(item['members'] as List? ?? const []),
+        ));
+      }
+    }
+  }
+
   /// Creates a network named [name]. Returns false for a blank or duplicate
   /// name.
   bool createNetwork(String name) {

@@ -13,6 +13,18 @@ class HouseholdGroup {
   });
 
   int get count => members.length;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'members': members,
+        'color': color.value,
+      };
+
+  factory HouseholdGroup.fromJson(Map<String, dynamic> json) => HouseholdGroup(
+        name: json['name'] as String? ?? 'Group',
+        members: List<String>.from(json['members'] as List? ?? const []),
+        color: Color(json['color'] as int? ?? 0xFF60A5FA),
+      );
 }
 
 /// Live operational telemetry for the suit, mirroring the

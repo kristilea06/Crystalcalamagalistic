@@ -24,7 +24,13 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
   String? _selected;
   String? _memberToAssign;
 
-  MeshNetwork? get _selectedNetwork => widget.registry.byName(_selected);
+  /// Falls back to the first network so a restored registry shows its members.
+  String? get _activeNetworkName =>
+      _selected ??
+      (widget.registry.isEmpty ? null : widget.registry.networks.first.name);
+
+  MeshNetwork? get _selectedNetwork =>
+      widget.registry.byName(_activeNetworkName);
 
   /// Members of the household not yet assigned to the chosen network.
   List<String> get _assignableMembers {
@@ -134,7 +140,7 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
                       style: TextStyle(color: Colors.grey, fontSize: 13)),
                   const SizedBox(width: 8),
                   DropdownButton<String>(
-                    value: _selected,
+                    value: _activeNetworkName,
                     dropdownColor: const Color(0xFF1E293B),
                     isDense: true,
                     items: widget.registry.networks

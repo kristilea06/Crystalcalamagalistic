@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'models/metrics.dart';
 import 'models/mesh_network.dart';
+import 'models/journal.dart';
+import 'models/app_store.dart';
 import 'widgets/resonant_bar_chart.dart';
 import 'widgets/household_pie_chart.dart';
 import 'widgets/activity_line_chart.dart';
@@ -61,6 +63,11 @@ class _DashboardHomeState extends State<DashboardHome> {
       members: ['Kathy (My Mother)', 'Justin (my Daddy)'],
       color: const Color(0xFF22D3EE),
     ),
+    HouseholdGroup(
+      name: 'Friends',
+      members: ['Veto', 'Sparky', 'Chris', 'Garret', 'Hunter'],
+      color: const Color(0xFFF87171),
+    ),
   ];
 
   // Resonant tuning parameters from the IntegratedBeingSuit model
@@ -80,6 +87,7 @@ class _DashboardHomeState extends State<DashboardHome> {
   final Random _rng = Random();
 
   final MeshNetworkRegistry _meshRegistry = MeshNetworkRegistry();
+  final JournalBook _journals = JournalBook();
 
   // Sort & filter state
   String _householdSearch = '';
@@ -94,8 +102,43 @@ class _DashboardHomeState extends State<DashboardHome> {
   @override
   void initState() {
     super.initState();
+    _loadState();
     _addLog("System Initialized. Engine ready for stream integration.");
   }
+
+  void _loadState() {
+    final data = AppStore.load();
+    if (data == null) return;
+    final groups = data['groups'];
+    if (groups is List) {
+      final loaded = groups
+          .whereType<Map>()
+          .map((m) => HouseholdGroup.fromJson(Map<String, dynamic>.from(m)))
+          .toList();
+      if (loaded.isNotEmpty) {
+        _householdGroups
+          ..clear()
+          ..addAll(loaded);
+      }
+    }
+    final mesh = data['mesh'];
+    if (mesh is List) _meshRegistry.loadJson(mesh);
+    final journals = data['journals'];
+    if (journals is Map) {
+      _journals.loadJson(Map<String, dynamic>.from(journals));
+    }
+  }
+
+  void _persist() {
+    AppStore.save({
+      'groups': _householdGroups.map((g) => g.toJson()).toList(),
+      'mesh': _meshRegistry.toJson(),
+      'journals': _journals.toJson(),
+    });
+  }
+
+  String _formatTime(DateTime time) =>
+      time.toLocal().toString().split('.').first;
 
   void _addLog(String message) {
     _activityLogs.insert(
@@ -164,6 +207,109 @@ class _DashboardHomeState extends State<DashboardHome> {
       return;
     }
     setState(() => group.members.add(name));
+    _persist();
+  }
+
+  /// Opens the selected member's journal and lets them add entries.
+  Future<void> _openJournal(String member) async {
+    final controller = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final entries = _journals.entriesOf(member).reversed.toList();
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            title: Text('$member — jrnl'),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (entries.isEmpty)
+                    const Text('No entries yet.',
+                        style: TextStyle(color: Colors.grey, fontSize: 13))
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 220),
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: entries
+                            .map((e) => ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(e.text,
+                                      style: const TextStyle(fontSize: 13)),
+                                  subtitle: Text(_formatTime(e.at),
+                                      style: const TextStyle(
+                                          fontSize: 11, color: Colors.grey)),
+                                ))
+                            .toList(),
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Write a jrnl entry...',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        _journals.add(member, controller.text);
+                        controller.clear();
+                        _persist();
+                        setState(() {});
+                        setDialogState(() {});
+                      },
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Add entry'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blueAccent,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    controller.dispose();
+  }
+
+  /// Recalibrates telemetry to baseline using the members' journals.
+  void _runCheckup() {
+    final journalMembers = _journals.members.length;
+    final total = _journals.totalEntries;
+    setState(() {
+      _operational.resonance = 0.80;
+      _operational.friction = 0.20;
+      _operational.distance = 35.0;
+      _operational.evaluate();
+    });
+    _addLog(
+        "Check-up: telemetry recalibrated to baseline -> ${_operational.currentState} "
+        "(resonance 0.80, friction 0.20). jrnl coverage: $total "
+        "entr${total == 1 ? 'y' : 'ies'} across $journalMembers member(s).");
+    _persist();
+    setState(() {});
   }
 
   void _toggleEngine() {
@@ -321,7 +467,10 @@ class _DashboardHomeState extends State<DashboardHome> {
                     const SizedBox(height: 20),
                     MeshNetworkPanel(
                       registry: _meshRegistry,
-                      onChanged: () => setState(() {}),
+                      onChanged: () {
+                        setState(() {});
+                        _persist();
+                      },
                       availableMembers:
                           (_householdGroups.expand((g) => g.members).toList()
                             ..sort()),
@@ -483,6 +632,16 @@ class _DashboardHomeState extends State<DashboardHome> {
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
+                OutlinedButton.icon(
+                  onPressed: _runCheckup,
+                  icon: const Icon(Icons.check_circle_outline, size: 16),
+                  label: const Text('Check-up'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.greenAccent,
+                    side: const BorderSide(color: Colors.greenAccent),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
                 ChoiceChip(
                   label: const Text('Mesh', style: TextStyle(fontSize: 12)),
                   selected: _memberGrouping == _MemberGrouping.mesh,
@@ -517,7 +676,9 @@ class _DashboardHomeState extends State<DashboardHome> {
   }
 
   Widget _memberChip(HouseholdGroup group, String member, {String? suffix}) {
-    return Chip(
+    return ActionChip(
+      onPressed: () => _openJournal(member),
+      avatar: Icon(Icons.menu_book, size: 14, color: group.color),
       label: Text(suffix == null ? member : '$member · $suffix'),
       backgroundColor: group.color.withOpacity(0.25),
       side: BorderSide(color: group.color.withOpacity(0.6)),
