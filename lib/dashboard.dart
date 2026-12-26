@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'models/metrics.dart';
+import 'models/mesh_network.dart';
 import 'widgets/resonant_bar_chart.dart';
 import 'widgets/household_pie_chart.dart';
 import 'widgets/activity_line_chart.dart';
@@ -76,6 +77,8 @@ class _DashboardHomeState extends State<DashboardHome> {
   bool _isEngineRunning = false;
   Timer? _simulationTimer;
   final Random _rng = Random();
+
+  final MeshNetworkRegistry _meshRegistry = MeshNetworkRegistry();
 
   // Sort & filter state
   String _householdSearch = '';
@@ -240,35 +243,48 @@ class _DashboardHomeState extends State<DashboardHome> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 1,
-                  child: Column(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 800;
+                final leftColumn = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildControlCard(),
+                    const SizedBox(height: 20),
+                    _buildHouseholdCard(),
+                    const SizedBox(height: 20),
+                    MeshNetworkPanel(
+                      registry: _meshRegistry,
+                      onChanged: () => setState(() {}),
+                      availableMembers:
+                          (_householdGroups.expand((g) => g.members).toList()
+                            ..sort()),
+                    ),
+                  ],
+                );
+                final logCard = SizedBox(
+                  height: 460,
+                  child: _buildLogTerminalCard(),
+                );
+                if (narrow) {
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildControlCard(),
+                      leftColumn,
                       const SizedBox(height: 20),
-                      _buildHouseholdCard(),
-                      const SizedBox(height: 20),
-                      MeshNetworkPanel(
-                        availableMembers:
-                            (_householdGroups.expand((g) => g.members).toList()
-                              ..sort()),
-                      ),
+                      logCard,
                     ],
-                  ),
-                ),
-                const SizedBox(width: 24),
-                Expanded(
-                  flex: 2,
-                  child: SizedBox(
-                    height: 460,
-                    child: _buildLogTerminalCard(),
-                  ),
-                ),
-              ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 1, child: leftColumn),
+                    const SizedBox(width: 24),
+                    Expanded(flex: 2, child: logCard),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 28),
             _buildChartsHeader(),
@@ -389,14 +405,17 @@ class _DashboardHomeState extends State<DashboardHome> {
             Wrap(
               spacing: 8.0,
               runSpacing: 8.0,
-              children: _filteredMembers
-                  .map((e) => Chip(
-                        label: Text(e.value),
-                        backgroundColor: e.key.color.withOpacity(0.25),
-                        side: BorderSide(color: e.key.color.withOpacity(0.6)),
-                        labelStyle: const TextStyle(color: Colors.white),
-                      ))
-                  .toList(),
+              children: _filteredMembers.map((e) {
+                final networks = _meshRegistry.networksOf(e.value);
+                return Chip(
+                  label: Text(networks.isEmpty
+                      ? e.value
+                      : '${e.value} · ${networks.join(', ')}'),
+                  backgroundColor: e.key.color.withOpacity(0.25),
+                  side: BorderSide(color: e.key.color.withOpacity(0.6)),
+                  labelStyle: const TextStyle(color: Colors.white),
+                );
+              }).toList(),
             ),
             if (_filteredMembers.isEmpty)
               const Padding(

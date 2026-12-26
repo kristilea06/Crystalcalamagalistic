@@ -4,21 +4,27 @@ import '../models/mesh_network.dart';
 /// Lets the user create mesh networks and assign household members to a
 /// chosen network.
 class MeshNetworkPanel extends StatefulWidget {
+  final MeshNetworkRegistry registry;
   final List<String> availableMembers;
+  final VoidCallback? onChanged;
 
-  const MeshNetworkPanel({super.key, required this.availableMembers});
+  const MeshNetworkPanel({
+    super.key,
+    required this.registry,
+    required this.availableMembers,
+    this.onChanged,
+  });
 
   @override
   State<MeshNetworkPanel> createState() => _MeshNetworkPanelState();
 }
 
 class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
-  final MeshNetworkRegistry _registry = MeshNetworkRegistry();
   final TextEditingController _nameController = TextEditingController();
   String? _selected;
   String? _memberToAssign;
 
-  MeshNetwork? get _selectedNetwork => _registry.byName(_selected);
+  MeshNetwork? get _selectedNetwork => widget.registry.byName(_selected);
 
   /// Members of the household not yet assigned to the chosen network.
   List<String> get _assignableMembers {
@@ -29,29 +35,34 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
         .toList();
   }
 
+  /// Rebuilds this panel and notifies the dashboard so member chips refresh.
+  void _changed() {
+    setState(() {});
+    widget.onChanged?.call();
+  }
+
   void _createNetwork() {
-    if (!_registry.createNetwork(_nameController.text)) return;
-    setState(() {
-      _selected = _nameController.text.trim();
-      _memberToAssign = null;
-      _nameController.clear();
-    });
+    if (!widget.registry.createNetwork(_nameController.text)) return;
+    _selected = _nameController.text.trim();
+    _memberToAssign = null;
+    _nameController.clear();
+    _changed();
   }
 
   void _assignMember() {
     final member = _memberToAssign;
     final network = _selectedNetwork;
     if (member == null || network == null) return;
-    setState(() {
-      _registry.assign(network.name, member);
-      _memberToAssign = null;
-    });
+    widget.registry.assign(network.name, member);
+    _memberToAssign = null;
+    _changed();
   }
 
   void _unassignMember(String member) {
     final network = _selectedNetwork;
     if (network == null) return;
-    setState(() => _registry.unassign(network.name, member));
+    widget.registry.unassign(network.name, member);
+    _changed();
   }
 
   @override
@@ -111,7 +122,7 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
               ],
             ),
             const SizedBox(height: 15),
-            if (_registry.isEmpty)
+            if (widget.registry.isEmpty)
               const Text(
                 'No mesh networks yet — create one above.',
                 style: TextStyle(color: Colors.grey, fontSize: 13),
@@ -126,7 +137,7 @@ class _MeshNetworkPanelState extends State<MeshNetworkPanel> {
                     value: _selected,
                     dropdownColor: const Color(0xFF1E293B),
                     isDense: true,
-                    items: _registry.networks
+                    items: widget.registry.networks
                         .map((n) => DropdownMenuItem<String>(
                               value: n.name,
                               child: Text('${n.name} (${n.count})',
